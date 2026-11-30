@@ -45,14 +45,14 @@ export function ImageCarousel({ images, productName }: ImageCarouselProps) {
           <div
             key={i}
             data-index={i}
-            className="relative flex-shrink-0 w-full aspect-[3/4] bg-[#F0F0F0] snap-center"
+            className="relative flex-shrink-0 w-full aspect-[3/4] snap-center overflow-hidden"
           >
             <Image
               src={src}
               alt={i === 0 ? productName : `${productName} — vista ${i + 1}`}
               fill
               sizes="100vw"
-              className="object-contain"
+              className="object-cover"
               priority={i === 0}
             />
           </div>

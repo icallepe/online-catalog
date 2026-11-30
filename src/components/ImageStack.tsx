@@ -11,13 +11,13 @@ export function ImageStack({ images, productName }: ImageStackProps) {
   return (
     <div className="flex flex-col">
       {srcs.map((src, i) => (
-        <div key={i} className="relative w-full aspect-[3/4] bg-[#F0F0F0] overflow-hidden">
+        <div key={i} className="relative w-full aspect-[3/4] overflow-hidden">
           <Image
             src={src}
             alt={i === 0 ? productName : `${productName} — vista ${i + 1}`}
             fill
             sizes="(max-width: 768px) 100vw, 60vw"
-            className="object-contain"
+            className="object-cover"
             priority={i === 0}
           />
         </div>
