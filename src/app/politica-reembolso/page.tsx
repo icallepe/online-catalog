@@ -19,9 +19,8 @@ export default function RefundPolicyPage() {
           penalización alguna.
         </p>
         <p>
-          Para ejercer este derecho, comunícate con nosotros por WhatsApp o al correo{' '}
-          <a href="mailto:hola@piera.com">hola@piera.com</a> dentro del plazo indicado. Procederemos
-          a orientarte sobre el proceso de devolución y reembolso.
+          Para ejercer este derecho, comunícate con nosotros por WhatsApp dentro del plazo indicado.
+          Procederemos a orientarte sobre el proceso de devolución y reembolso.
         </p>
         <p>
           Los costos de devolución serán acordados caso a caso. El reembolso se realizará por el
@@ -101,8 +100,7 @@ export default function RefundPolicyPage() {
         <h2>6. Contacto</h2>
         <p>
           Para iniciar cualquier proceso de devolución o cambio, contáctanos a través del botón de
-          WhatsApp disponible en la página del producto o escríbenos a{' '}
-          <a href="mailto:hola@piera.com">hola@piera.com</a>.
+          WhatsApp disponible en la página del producto.
         </p>
       </section>
     </LegalPage>

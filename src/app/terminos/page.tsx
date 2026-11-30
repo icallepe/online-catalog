@@ -118,10 +118,7 @@ export default function TermsPage() {
 
       <section>
         <h2>11. Contacto</h2>
-        <p>
-          Para cualquier consulta sobre estos términos, escríbenos a{' '}
-          <a href="mailto:hola@piera.com">hola@piera.com</a>.
-        </p>
+        <p>Para cualquier consulta sobre estos términos, contáctanos por WhatsApp.</p>
       </section>
     </LegalPage>
   );

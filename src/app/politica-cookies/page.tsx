@@ -120,10 +120,7 @@ export default function CookiePolicyPage() {
 
       <section>
         <h2>7. Contacto</h2>
-        <p>
-          Si tienes preguntas sobre nuestra política de cookies, escríbenos a{' '}
-          <a href="mailto:hola@piera.com">hola@piera.com</a>.
-        </p>
+        <p>Si tienes preguntas sobre nuestra política de cookies, contáctanos por WhatsApp.</p>
       </section>
     </LegalPage>
   );

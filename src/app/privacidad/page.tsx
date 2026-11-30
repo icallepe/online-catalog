@@ -18,8 +18,7 @@ export default function PrivacyPage() {
           <strong>Decreto 1377 de 2013</strong> de la República de Colombia.
         </p>
         <p>
-          <strong>Contacto del responsable:</strong>{' '}
-          <a href="mailto:hola@piera.com">hola@piera.com</a>
+          <strong>Contacto del responsable:</strong> WhatsApp (botón disponible en cada producto).
         </p>
       </section>
 
@@ -111,9 +110,8 @@ export default function PrivacyPage() {
           </li>
         </ul>
         <p>
-          Para ejercer estos derechos, escríbenos a{' '}
-          <a href="mailto:hola@piera.com">hola@piera.com</a> indicando tu solicitud. Responderemos
-          en un plazo máximo de diez (10) días hábiles.
+          Para ejercer estos derechos, contáctanos por WhatsApp indicando tu solicitud.
+          Responderemos en un plazo máximo de diez (10) días hábiles.
         </p>
       </section>
 
