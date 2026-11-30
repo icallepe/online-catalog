@@ -260,8 +260,7 @@
     "thumbnail": "/images/catalogo/delante_relieveIrregular-removebg.png",
     "images": [
       "/images/catalogo/delante_relieveIrregular.png",
-      "/images/catalogo/detalle_relieveIrregular.png",
-      "/images/catalogo/detalle_relieveIrregular_2.png"
+      "/images/catalogo/detalle_relieveIrregular.png"
     ],
     "contactWhatsapp": "+573026499648",
     "contactEmail": "hola@piera.com",
@@ -289,7 +288,10 @@
       "No dejar en remojo."
     ],
     "thumbnail": "/images/catalogo/Delaten_relieveIrregular-removebg.png",
-    "images": ["/images/catalogo/Delaten_relieveIrregular.png"],
+    "images": [
+      "/images/catalogo/Delaten_relieveIrregular.png",
+      "/images/catalogo/detalle_SatinadoMalva.png"
+    ],
     "contactWhatsapp": "+573026499648",
     "contactEmail": "hola@piera.com",
     "status": "active",
