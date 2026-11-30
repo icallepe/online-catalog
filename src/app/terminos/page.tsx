@@ -64,10 +64,9 @@ export default function TermsPage() {
       <section>
         <h2>5. Envíos</h2>
         <p>
-          El envío es <strong>gratuito para entregas en Medellín, Antioquia</strong>. Para pedidos
-          fuera de este territorio, el costo de envío se informa al momento de confirmar el pedido
-          vía WhatsApp. Los tiempos de entrega son estimados y pueden variar por causas ajenas a
-          PIERA (huelgas, condiciones climáticas, etc.).
+          El costo de envío se informa al momento de confirmar el pedido vía WhatsApp. Los tiempos
+          de entrega son estimados y pueden variar por causas ajenas a PIERA (huelgas, condiciones
+          climáticas, etc.).
         </p>
       </section>
 
@@ -121,7 +120,7 @@ export default function TermsPage() {
         <h2>11. Contacto</h2>
         <p>
           Para cualquier consulta sobre estos términos, escríbenos a{' '}
-          <a href="mailto:isabelacalleperez@gmail.com">isabelacalleperez@gmail.com</a>.
+          <a href="mailto:hola@piera.com">hola@piera.com</a>.
         </p>
       </section>
     </LegalPage>

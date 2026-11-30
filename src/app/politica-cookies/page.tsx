@@ -122,7 +122,7 @@ export default function CookiePolicyPage() {
         <h2>7. Contacto</h2>
         <p>
           Si tienes preguntas sobre nuestra política de cookies, escríbenos a{' '}
-          <a href="mailto:isabelacalleperez@gmail.com">isabelacalleperez@gmail.com</a>.
+          <a href="mailto:hola@piera.com">hola@piera.com</a>.
         </p>
       </section>
     </LegalPage>

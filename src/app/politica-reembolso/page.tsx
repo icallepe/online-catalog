@@ -20,8 +20,8 @@ export default function RefundPolicyPage() {
         </p>
         <p>
           Para ejercer este derecho, comunícate con nosotros por WhatsApp o al correo{' '}
-          <a href="mailto:isabelacalleperez@gmail.com">isabelacalleperez@gmail.com</a> dentro del
-          plazo indicado. Procederemos a orientarte sobre el proceso de devolución y reembolso.
+          <a href="mailto:hola@piera.com">hola@piera.com</a> dentro del plazo indicado. Procederemos
+          a orientarte sobre el proceso de devolución y reembolso.
         </p>
         <p>
           Los costos de devolución serán acordados caso a caso. El reembolso se realizará por el
@@ -102,7 +102,7 @@ export default function RefundPolicyPage() {
         <p>
           Para iniciar cualquier proceso de devolución o cambio, contáctanos a través del botón de
           WhatsApp disponible en la página del producto o escríbenos a{' '}
-          <a href="mailto:isabelacalleperez@gmail.com">isabelacalleperez@gmail.com</a>.
+          <a href="mailto:hola@piera.com">hola@piera.com</a>.
         </p>
       </section>
     </LegalPage>

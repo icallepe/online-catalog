@@ -19,7 +19,7 @@ export default function PrivacyPage() {
         </p>
         <p>
           <strong>Contacto del responsable:</strong>{' '}
-          <a href="mailto:isabelacalleperez@gmail.com">isabelacalleperez@gmail.com</a>
+          <a href="mailto:hola@piera.com">hola@piera.com</a>
         </p>
       </section>
 
@@ -112,8 +112,8 @@ export default function PrivacyPage() {
         </ul>
         <p>
           Para ejercer estos derechos, escríbenos a{' '}
-          <a href="mailto:isabelacalleperez@gmail.com">isabelacalleperez@gmail.com</a> indicando tu
-          solicitud. Responderemos en un plazo máximo de diez (10) días hábiles.
+          <a href="mailto:hola@piera.com">hola@piera.com</a> indicando tu solicitud. Responderemos
+          en un plazo máximo de diez (10) días hábiles.
         </p>
       </section>
 
