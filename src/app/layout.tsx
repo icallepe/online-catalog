@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
-import { Manrope, Cormorant } from 'next/font/google';
+import { Manrope } from 'next/font/google';
+import localFont from 'next/font/local';
 import './globals.css';
 import { Header } from '@/components/Header';
 import { Footer } from '@/components/Footer';
@@ -12,11 +13,12 @@ const manrope = Manrope({
   display: 'swap',
 });
 
-// Stand-in de Canela — swap por @font-face local cuando tengas los archivos .woff2
-const cormorant = Cormorant({
-  subsets: ['latin'],
+const cormorant = localFont({
+  src: [
+    { path: '../../public/fonts/cormorant-latin.woff2', weight: '400', style: 'normal' },
+    { path: '../../public/fonts/cormorant-latin-ext.woff2', weight: '400', style: 'normal' },
+  ],
   variable: '--font-heading',
-  weight: ['400'],
   display: 'swap',
 });
 
