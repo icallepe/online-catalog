@@ -9,7 +9,7 @@ export function ImageStack({ images, productName }: ImageStackProps) {
   const srcs = images.length > 0 ? images : ['/images/placeholder.svg'];
 
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex flex-col">
       {srcs.map((src, i) => (
         <div key={i} className="relative w-full aspect-[3/4] bg-[#F0F0F0] overflow-hidden">
           <Image

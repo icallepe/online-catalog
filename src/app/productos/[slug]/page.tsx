@@ -64,11 +64,11 @@ export default async function ProductPage({ params }: PageProps) {
   ];
 
   return (
-    <div className="max-w-screen-xl mx-auto">
+    <div>
       {/* Breadcrumb */}
       <nav
         aria-label="Ruta de navegación"
-        className="px-4 py-4 font-sans text-xs text-muted uppercase tracking-widest flex items-center gap-2"
+        className="max-w-screen-xl mx-auto px-4 py-4 font-sans text-xs text-muted uppercase tracking-widest flex items-center gap-2"
       >
         <Link href="/" className="hover:text-terracotta transition-colors">
           Catálogo
@@ -84,7 +84,7 @@ export default async function ProductPage({ params }: PageProps) {
       {/* Layout principal: imágenes | panel sticky */}
       <div className="flex flex-col md:flex-row">
         {/* Mobile: carrusel swipeable. Desktop: stack vertical */}
-        <div className="w-full md:w-[62%]">
+        <div className="w-full md:w-[62%] bg-[#F0F0F0]">
           <div className="md:hidden">
             <ImageCarousel images={product.images} productName={product.name} />
           </div>
