@@ -120,5 +120,180 @@
     "status": "active",
     "createdAt": "2026-10-11T00:00:00Z",
     "updatedAt": "2026-10-11T00:00:00Z"
+  },
+  {
+    "id": "pantalon-balloon-afelpado",
+    "name": "Pantalón Balloon Afelpado",
+    "slug": "pantalon-balloon-afelpado",
+    "description": "Pantalón de silueta Balloon en tejido afelpado de textura suave y esponjosa. Cuenta con cintura elástica para un ajuste cómodo y una pierna amplia que se recoge en los tobillos mediante elástico. Su acabado afelpado aporta volumen visual y una sensación cálida. Combínalo con un top básico y sandalias para un look casual y distintivo.",
+    "categoryId": "pantalones",
+    "price": 70000,
+    "sku": "PAN-BAL-AFE-005",
+    "badge": "",
+    "tallas": "S-M",
+    "composicion": "Poliéster",
+    "cuidado": [
+      "Lavar con agua fría.",
+      "Lavar con prendas de colores similares y preferiblemente al revés.",
+      "No usar blanqueador.",
+      "Evitar la secadora; secar a la sombra.",
+      "No planchar directamente sobre el tejido afelpado.",
+      "No dejar en remojo."
+    ],
+    "thumbnail": "/images/catalogo/delante_Afelpado.png",
+    "images": ["/images/catalogo/delante_Afelpado.png", "/images/catalogo/detalle_Afelpado.png"],
+    "contactWhatsapp": "+573026499648",
+    "contactEmail": "hola@piera.com",
+    "status": "active",
+    "createdAt": "2026-11-30T00:00:00Z",
+    "updatedAt": "2026-11-30T00:00:00Z"
+  },
+  {
+    "id": "pantalon-wide-leg-bordado-botanico",
+    "name": "Pantalón Wide Leg Bordado Botánico",
+    "slug": "pantalon-wide-leg-bordado-botanico",
+    "description": "Pantalón de silueta Wide Leg en tela tipo lino con bordado botánico de motivos florales y vegetales que cubre toda la prenda. Remata en un encaje de broderie en el bajo. Cintura elástica que facilita el ajuste. Su acabado artesanal lo hace ideal para ocasiones especiales o looks románticos. Combínalo con un top liso en blanco o crudo.",
+    "categoryId": "pantalones",
+    "price": 70000,
+    "sku": "PAN-WL-BOT-006",
+    "badge": "",
+    "tallas": "S-M",
+    "composicion": "Algodón",
+    "cuidado": [
+      "Lavar con agua fría.",
+      "Lavar con prendas de colores similares y preferiblemente al revés.",
+      "No usar blanqueador.",
+      "Evitar la secadora; secar a la sombra.",
+      "Planchar a temperatura baja por el revés para proteger el bordado.",
+      "No dejar en remojo."
+    ],
+    "thumbnail": "/images/catalogo/delante_bordadoBotanico.png",
+    "images": [
+      "/images/catalogo/delante_bordadoBotanico.png",
+      "/images/catalogo/detalle_bordadoBotanico.png"
+    ],
+    "contactWhatsapp": "+573026499648",
+    "contactEmail": "hola@piera.com",
+    "status": "active",
+    "createdAt": "2026-11-30T00:00:00Z",
+    "updatedAt": "2026-11-30T00:00:00Z"
+  },
+  {
+    "id": "pantalon-wide-leg-estampado-beige",
+    "name": "Pantalón Wide Leg Estampado Beige",
+    "slug": "pantalon-wide-leg-estampado-beige",
+    "description": "Pantalón de silueta Wide Leg en tono beige con estampado tonal de motivos circulares que se integra naturalmente al tejido. Cintura elástica y caída amplia desde la cadera. Su paleta monocromática lo hace muy versátil. Combínalo con un top en blanco o camel para un look sofisticado y sin esfuerzo.",
+    "categoryId": "pantalones",
+    "price": 70000,
+    "sku": "PAN-WL-BEI-007",
+    "badge": "",
+    "tallas": "S-M",
+    "composicion": "Poliéster y elastano",
+    "cuidado": [
+      "Lavar con agua fría.",
+      "Lavar con prendas de colores similares y preferiblemente al revés.",
+      "No usar blanqueador.",
+      "Evitar la secadora; secar a la sombra.",
+      "Planchar a temperatura baja si es necesario.",
+      "No dejar en remojo."
+    ],
+    "thumbnail": "/images/catalogo/delante_estampadoBeige.png",
+    "images": [
+      "/images/catalogo/delante_estampadoBeige.png",
+      "/images/catalogo/detalle_estampadoBeige.png"
+    ],
+    "contactWhatsapp": "+573026499648",
+    "contactEmail": "hola@piera.com",
+    "status": "active",
+    "createdAt": "2026-11-30T00:00:00Z",
+    "updatedAt": "2026-11-30T00:00:00Z"
+  },
+  {
+    "id": "pantalon-balloon-negro-puntos-brillantes",
+    "name": "Pantalón Balloon Negro Puntos Brillantes",
+    "slug": "pantalon-balloon-negro-puntos-brillantes",
+    "description": "Pantalón de silueta Balloon en color negro con una banda en la cintura decorada con pequeños rhinestones brillantes. Cintura elástica y pierna amplia que se recoge en los tobillos mediante elástico. El detalle de cristales en la cintura aporta un toque festivo y elegante. Combínalo con un top negro o blanco y sandalias para un look entre casual y nocturno.",
+    "categoryId": "pantalones",
+    "price": 70000,
+    "sku": "PAN-BAL-NEG-008",
+    "badge": "",
+    "tallas": "S-M",
+    "composicion": "Poliéster y elastano",
+    "cuidado": [
+      "Lavar con agua fría.",
+      "Lavar con prendas de colores similares y preferiblemente al revés.",
+      "No usar blanqueador.",
+      "Evitar la secadora; secar a la sombra.",
+      "No planchar directamente sobre los rhinestones.",
+      "No dejar en remojo."
+    ],
+    "thumbnail": "/images/catalogo/delante_NegroPuntosBrillantes.png",
+    "images": [
+      "/images/catalogo/delante_NegroPuntosBrillantes.png",
+      "/images/catalogo/detalle_NegroPuntosBrillantes.png"
+    ],
+    "contactWhatsapp": "+573026499648",
+    "contactEmail": "hola@piera.com",
+    "status": "active",
+    "createdAt": "2026-11-30T00:00:00Z",
+    "updatedAt": "2026-11-30T00:00:00Z"
+  },
+  {
+    "id": "pantalon-wide-leg-relieve-irregular",
+    "name": "Pantalón Wide Leg Relieve Irregular",
+    "slug": "pantalon-wide-leg-relieve-irregular",
+    "description": "Pantalón de silueta Wide Leg en tono crudo con tejido de relieve irregular en líneas verticales que aporta profundidad y textura visual. Cintura elástica y caída amplia. Su estructura texturizada lo hace destacar sin necesidad de accesorios. Combínalo con un top básico para equilibrar el volumen del tejido.",
+    "categoryId": "pantalones",
+    "price": 70000,
+    "sku": "PAN-WL-REL-009",
+    "badge": "",
+    "tallas": "S-M",
+    "composicion": "Poliéster y elastano",
+    "cuidado": [
+      "Lavar con agua fría.",
+      "Lavar con prendas de colores similares y preferiblemente al revés.",
+      "No usar blanqueador.",
+      "Evitar la secadora; secar a la sombra.",
+      "Planchar a temperatura baja si es necesario, evitando presionar demasiado la textura.",
+      "No dejar en remojo."
+    ],
+    "thumbnail": "/images/catalogo/delante_relieveIrregular.png",
+    "images": [
+      "/images/catalogo/delante_relieveIrregular.png",
+      "/images/catalogo/detalle_relieveIrregular.png",
+      "/images/catalogo/detalle_relieveIrregular_2.png"
+    ],
+    "contactWhatsapp": "+573026499648",
+    "contactEmail": "hola@piera.com",
+    "status": "active",
+    "createdAt": "2026-11-30T00:00:00Z",
+    "updatedAt": "2026-11-30T00:00:00Z"
+  },
+  {
+    "id": "pantalon-wide-leg-satinado-malva",
+    "name": "Pantalón Wide Leg Satinado Malva",
+    "slug": "pantalon-wide-leg-satinado-malva",
+    "description": "Pantalón de silueta Wide Leg en tono malva con acabado satinado y suave caída. Cintura elástica que facilita el ajuste y una pierna amplia con caída fluida. Su color apagado y su brillo sutil lo hacen ideal para looks elegantes y ocasiones especiales. Combínalo con un top en tono arena o blanco para resaltar el color.",
+    "categoryId": "pantalones",
+    "price": 70000,
+    "sku": "PAN-WL-MAL-010",
+    "badge": "",
+    "tallas": "S-M",
+    "composicion": "Poliéster",
+    "cuidado": [
+      "Lavar con agua fría.",
+      "Lavar con prendas de colores similares y preferiblemente al revés.",
+      "No usar blanqueador.",
+      "Evitar la secadora; secar a la sombra.",
+      "Planchar a temperatura baja por el revés para proteger el acabado satinado.",
+      "No dejar en remojo."
+    ],
+    "thumbnail": "/images/catalogo/Delaten_relieveIrregular.png",
+    "images": ["/images/catalogo/Delaten_relieveIrregular.png"],
+    "contactWhatsapp": "+573026499648",
+    "contactEmail": "hola@piera.com",
+    "status": "active",
+    "createdAt": "2026-11-30T00:00:00Z",
+    "updatedAt": "2026-11-30T00:00:00Z"
   }
 ]
