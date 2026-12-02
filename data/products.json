@@ -269,6 +269,97 @@
     "updatedAt": "2026-11-30T00:00:00Z"
   },
   {
+    "id": "pantalon-wide-leg-azul-marino",
+    "name": "Pantalón Wide Leg Azul Marino",
+    "slug": "pantalon-wide-leg-azul-marino",
+    "description": "Pantalón de silueta Wide Leg en azul marino oscuro con estampado de microflorales y destellos de lentejuelas integradas en el tejido. Cintura elástica y caída amplia. Su tejido brillante con pequeñas flores blancas aporta un efecto sofisticado y festivo. Combínalo con un top básico para equilibrar el estampado.",
+    "categoryId": "pantalones",
+    "price": 70000,
+    "sku": "PAN-WL-AZU-012",
+    "badge": "",
+    "tallas": "S-M",
+    "composicion": "Poliéster",
+    "cuidado": [
+      "Lavar con agua fría.",
+      "Lavar con prendas de colores similares y preferiblemente al revés.",
+      "No usar blanqueador.",
+      "Evitar la secadora; secar a la sombra.",
+      "No planchar directamente sobre las lentejuelas.",
+      "No dejar en remojo."
+    ],
+    "thumbnail": "/images/catalogo/delante_azulMarino.png",
+    "images": [
+      "/images/catalogo/delante_azulMarino.png",
+      "/images/catalogo/detalle_azulMarino.png"
+    ],
+    "contactWhatsapp": "+573026499648",
+    "contactEmail": "hola@piera.com",
+    "status": "active",
+    "createdAt": "2026-12-02T00:00:00Z",
+    "updatedAt": "2026-12-02T00:00:00Z"
+  },
+  {
+    "id": "pantalon-wide-leg-blanco-brillante",
+    "name": "Pantalón Wide Leg Blanco Brillante",
+    "slug": "pantalon-wide-leg-blanco-brillante",
+    "description": "Pantalón de silueta Wide Leg en blanco con acabado metálico y tejido diagonal de efecto espejo. Cintura elástica y caída amplia con un brillo sofisticado que lo hace ideal para ocasiones especiales. Su diseño minimalista destaca por la textura luminosa del tejido. Combínalo con un top nude o blanco para un look monocromático.",
+    "categoryId": "pantalones",
+    "price": 70000,
+    "sku": "PAN-WL-BRI-013",
+    "badge": "",
+    "tallas": "S-M",
+    "composicion": "Poliéster",
+    "cuidado": [
+      "Lavar con agua fría.",
+      "Lavar con prendas de colores similares y preferiblemente al revés.",
+      "No usar blanqueador.",
+      "Evitar la secadora; secar a la sombra.",
+      "Planchar a temperatura muy baja por el revés para proteger el acabado metálico.",
+      "No dejar en remojo."
+    ],
+    "thumbnail": "/images/catalogo/delante_blancoBrillante.png",
+    "images": [
+      "/images/catalogo/delante_blancoBrillante.png",
+      "/images/catalogo/detalle_blancoBrillante.png"
+    ],
+    "contactWhatsapp": "+573026499648",
+    "contactEmail": "hola@piera.com",
+    "status": "active",
+    "createdAt": "2026-12-02T00:00:00Z",
+    "updatedAt": "2026-12-02T00:00:00Z"
+  },
+  {
+    "id": "pantalon-wide-leg-blanco-con-pareo",
+    "name": "Pantalón Wide Leg Blanco con Pareo",
+    "slug": "pantalon-wide-leg-blanco-con-pareo",
+    "description": "Pantalón de silueta Wide Leg en blanco con pieza pareo triangular incluida, ribeteada en encaje, que se anuda en la cadera. La base es un pantalón de cintura elástica y caída amplia en tejido suave; el pareo agrega un detalle romántico y versátil que puede llevarse anudado o retirado. Perfecto para looks de playa o casual elegante.",
+    "categoryId": "pantalones",
+    "price": 70000,
+    "sku": "PAN-WL-BLA-014",
+    "badge": "",
+    "tallas": "S-M",
+    "composicion": "Viscosa",
+    "cuidado": [
+      "Lavar con agua fría.",
+      "Lavar con prendas de colores similares y preferiblemente al revés.",
+      "No usar blanqueador.",
+      "Evitar la secadora; secar a la sombra.",
+      "Planchar a temperatura baja si es necesario, con cuidado sobre el encaje.",
+      "No dejar en remojo."
+    ],
+    "thumbnail": "/images/catalogo/delante1_blanco.png",
+    "images": [
+      "/images/catalogo/delante1_blanco.png",
+      "/images/catalogo/delante2_blanco.png",
+      "/images/catalogo/detalle_piezablanca.png"
+    ],
+    "contactWhatsapp": "+573026499648",
+    "contactEmail": "hola@piera.com",
+    "status": "active",
+    "createdAt": "2026-12-02T00:00:00Z",
+    "updatedAt": "2026-12-02T00:00:00Z"
+  },
+  {
     "id": "pantalon-wide-leg-durazno-texturizado",
     "name": "Pantalón Wide Leg Durazno Texturizado",
     "slug": "pantalon-wide-leg-durazno-texturizado",
