@@ -1,15 +1,14 @@
 import { getActiveProducts } from '@/features/products/api';
 import { getCategories } from '@/features/categories/api';
 import { CatalogView } from '@/components/CatalogView';
-import { Hero } from '@/components/Hero';
 
 export default async function HomePage() {
   const [products, categories] = await Promise.all([getActiveProducts(), getCategories()]);
 
   return (
     <>
-      {/* Hero pantalla completa */}
-      <Hero />
+      {/* Hero pantalla completa — temporalmente oculto */}
+      {/* <Hero /> */}
 
       {/* Catálogo */}
       <section id="productos" className="max-w-screen-xl mx-auto px-4 py-16">
