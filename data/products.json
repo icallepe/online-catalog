@@ -269,6 +269,36 @@
     "updatedAt": "2026-11-30T00:00:00Z"
   },
   {
+    "id": "pantalon-wide-leg-durazno-texturizado",
+    "name": "Pantalón Wide Leg Durazno Texturizado",
+    "slug": "pantalon-wide-leg-durazno-texturizado",
+    "description": "Pantalón de silueta Wide Leg en tono durazno con tejido arrugado de textura natural y cinturilla de broderie calado con motivos florales. Cintura elástica que facilita el ajuste y una caída amplia y fluida. El detalle de broderie en la cintura aporta un carácter romántico y artesanal. Combínalo con un top blanco o crudo para un look fresco y femenino.",
+    "categoryId": "pantalones",
+    "price": 70000,
+    "sku": "PAN-WL-DUR-011",
+    "badge": "",
+    "tallas": "S-M",
+    "composicion": "Algodón",
+    "cuidado": [
+      "Lavar con agua fría.",
+      "Lavar con prendas de colores similares y preferiblemente al revés.",
+      "No usar blanqueador.",
+      "Evitar la secadora; secar a la sombra.",
+      "Planchar a temperatura baja por el revés para proteger el bordado de la cinturilla.",
+      "No dejar en remojo."
+    ],
+    "thumbnail": "/images/catalogo/delante_duraznoTextura.PNG",
+    "images": [
+      "/images/catalogo/delante_duraznoTextura.PNG",
+      "/images/catalogo/detalle_duraznoTextura.png"
+    ],
+    "contactWhatsapp": "+573026499648",
+    "contactEmail": "hola@piera.com",
+    "status": "active",
+    "createdAt": "2026-12-02T00:00:00Z",
+    "updatedAt": "2026-12-02T00:00:00Z"
+  },
+  {
     "id": "pantalon-wide-leg-satinado-malva",
     "name": "Pantalón Wide Leg Satinado Malva",
     "slug": "pantalon-wide-leg-satinado-malva",
