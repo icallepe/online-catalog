@@ -6,6 +6,7 @@ import { ImageStack } from '@/components/ImageStack';
 import { ImageCarousel } from '@/components/ImageCarousel';
 import { ContactButtons } from '@/components/ContactButtons';
 import { ProductAccordion } from '@/components/ProductAccordion';
+import { ProductViewTracker } from '@/components/ProductViewTracker';
 import Link from 'next/link';
 
 interface PageProps {
@@ -65,6 +66,7 @@ export default async function ProductPage({ params }: PageProps) {
 
   return (
     <div>
+      <ProductViewTracker product={product} />
       {/* Breadcrumb */}
       <nav
         aria-label="Ruta de navegación"
@@ -121,9 +123,7 @@ export default async function ProductPage({ params }: PageProps) {
                 <p className="font-sans text-xl font-medium text-soft-black">
                   {formatPrice(product.price)}
                 </p>
-                <p className="font-sans text-xs text-muted">
-                  Precio incluye IVA · Envío gratis a Medellín, Antioquia
-                </p>
+                <p className="font-sans text-xs text-muted">Precio incluye IVA</p>
               </div>
             )}
 

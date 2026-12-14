@@ -1,6 +1,9 @@
+'use client';
+
 import Image from 'next/image';
 import Link from 'next/link';
 import type { Product } from '@/features/products/types';
+import { trackSelectItem } from '@/lib/analytics';
 
 interface ProductCardProps {
   product: Product;
@@ -19,7 +22,11 @@ export function ProductCard({ product }: ProductCardProps) {
   const thumbnail = product.thumbnail ?? product.images[0] ?? '/images/placeholder.svg';
 
   return (
-    <Link href={`/productos/${product.slug}/`} className="group block">
+    <Link
+      href={`/productos/${product.slug}/`}
+      className="group block"
+      onClick={() => trackSelectItem(product)}
+    >
       {/* Imagen */}
       <div className="relative aspect-[3/4] bg-white overflow-hidden">
         <Image

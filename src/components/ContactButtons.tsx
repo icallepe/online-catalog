@@ -1,5 +1,8 @@
+'use client';
+
 import Link from 'next/link';
 import type { Product } from '@/features/products/types';
+import { trackWhatsAppClick } from '@/lib/analytics';
 
 interface ContactButtonsProps {
   product: Product;
@@ -40,6 +43,7 @@ export function ContactButtons({ product }: ContactButtonsProps) {
         href={buildWhatsAppUrl(product)}
         target="_blank"
         rel="noopener noreferrer"
+        onClick={() => trackWhatsAppClick(product)}
         className="flex items-center justify-center gap-2 bg-soft-black text-white px-6 py-4 font-sans text-xs uppercase tracking-widest hover:bg-soft-black/80 transition-colors"
       >
         <WhatsAppIcon />
