@@ -501,6 +501,17 @@ function ProductRow({
    PRODUCT FORM
 ══════════════════════════════════════════════════════════ */
 
+const COMPOSICION_PREDEFINIDA = [
+  '100% Poliéster',
+  '100% Algodón',
+  '100% Lino',
+  '100% Viscosa',
+  '95% Poliéster, 5% Elastano',
+  '90% Algodón, 10% Elastano',
+  '65% Poliéster, 35% Algodón',
+  '100% Crochet',
+] as const;
+
 const CUIDADO_PREDEFINIDO = [
   'Lavar a mano',
   'Lavar en frío (30°C)',
@@ -850,17 +861,37 @@ function ProductForm({
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <Label>Composición</Label>
+          {/* Composición */}
+          <div>
+            <Label>Composición</Label>
+            <div className="flex flex-wrap gap-2 mt-1.5">
+              {COMPOSICION_PREDEFINIDA.map((opt) => (
+                <button
+                  key={opt}
+                  type="button"
+                  onClick={() => set('composicion', form.composicion === opt ? '' : opt)}
+                  className={`px-3 py-1.5 font-sans text-xs border transition-colors ${
+                    form.composicion === opt
+                      ? 'bg-soft-black text-white border-soft-black'
+                      : 'border-border text-muted hover:border-soft-black hover:text-soft-black'
+                  }`}
+                >
+                  {opt}
+                </button>
+              ))}
+            </div>
+            {!(COMPOSICION_PREDEFINIDA as readonly string[]).includes(form.composicion) && (
               <input
                 type="text"
                 value={form.composicion}
                 onChange={(e) => set('composicion', e.target.value)}
-                placeholder="Viscosa"
-                className={Input}
+                placeholder="Otra composición (opcional)"
+                className={`${Input} mt-2`}
               />
-            </div>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <Label>Badge</Label>
               <input
