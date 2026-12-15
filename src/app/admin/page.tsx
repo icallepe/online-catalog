@@ -501,6 +501,17 @@ function ProductRow({
    PRODUCT FORM
 ══════════════════════════════════════════════════════════ */
 
+const CUIDADO_PREDEFINIDO = [
+  'Lavar a mano',
+  'Lavar en frío (30°C)',
+  'No usar secadora',
+  'No usar blanqueador',
+  'Planchar a temperatura baja',
+  'No planchar',
+  'Colgar para secar',
+  'Lavar con colores similares',
+] as const;
+
 interface FormState {
   name: string;
   slug: string;
@@ -511,6 +522,7 @@ interface FormState {
   tallas: string;
   composicion: string;
   cuidado: string[];
+  cuidadoExtra: string;
   badge: string;
   contactWhatsapp: string;
   existingImages: string[];
@@ -527,7 +539,8 @@ const DEFAULT_FORM: FormState = {
   sku: '',
   tallas: 'Talla única',
   composicion: '',
-  cuidado: [''],
+  cuidado: [],
+  cuidadoExtra: '',
   badge: '',
   contactWhatsapp: '+573026499648',
   existingImages: [],
@@ -545,7 +558,12 @@ function toFormState(p: Product): FormState {
     sku: p.sku ?? '',
     tallas: p.tallas ?? 'Talla única',
     composicion: p.composicion ?? '',
-    cuidado: p.cuidado?.length ? p.cuidado : [''],
+    cuidado: (p.cuidado ?? []).filter((c) =>
+      (CUIDADO_PREDEFINIDO as readonly string[]).includes(c)
+    ),
+    cuidadoExtra: (p.cuidado ?? [])
+      .filter((c) => !(CUIDADO_PREDEFINIDO as readonly string[]).includes(c))
+      .join(', '),
     badge: p.badge ?? '',
     contactWhatsapp: p.contactWhatsapp ?? '+573026499648',
     existingImages: p.images ?? [],
@@ -651,20 +669,10 @@ function ProductForm({
     });
   }
 
-  function updateCuidado(index: number, value: string) {
-    const next = [...form.cuidado];
-    next[index] = value;
-    set('cuidado', next);
-  }
-
-  function addCuidado() {
-    set('cuidado', [...form.cuidado, '']);
-  }
-
-  function removeCuidado(index: number) {
+  function toggleCuidado(item: string) {
     set(
       'cuidado',
-      form.cuidado.filter((_, i) => i !== index)
+      form.cuidado.includes(item) ? form.cuidado.filter((c) => c !== item) : [...form.cuidado, item]
     );
   }
 
@@ -672,7 +680,10 @@ function ProductForm({
     e.preventDefault();
     setSaving(true);
     try {
-      const cleanCuidado = form.cuidado.filter((c) => c.trim());
+      const cleanCuidado = [
+        ...form.cuidado,
+        ...(form.cuidadoExtra.trim() ? [form.cuidadoExtra.trim()] : []),
+      ];
       const stockNum = form.stock ? Number(form.stock) : 1;
       await onSave(
         {
@@ -878,33 +889,33 @@ function ProductForm({
           <h3 className="font-sans text-xs uppercase tracking-widest text-muted border-b border-border pb-3">
             Instrucciones de cuidado
           </h3>
-          <div className="space-y-2">
-            {form.cuidado.map((item, i) => (
-              <div key={i} className="flex gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-3 gap-x-6">
+            {CUIDADO_PREDEFINIDO.map((item) => (
+              <label key={item} className="flex items-center gap-2.5 cursor-pointer group">
                 <input
-                  type="text"
-                  value={item}
-                  onChange={(e) => updateCuidado(i, e.target.value)}
-                  placeholder="Ej: Lavar con agua fría"
-                  className={`${Input} flex-1`}
+                  type="checkbox"
+                  checked={form.cuidado.includes(item)}
+                  onChange={() => toggleCuidado(item)}
+                  className="w-3.5 h-3.5 accent-soft-black"
                 />
-                <button
-                  type="button"
-                  onClick={() => removeCuidado(i)}
-                  className="px-3 font-sans text-xs text-muted hover:text-red-500 transition-colors"
-                >
-                  ✕
-                </button>
-              </div>
+                <span className="font-sans text-sm text-soft-black group-hover:text-soft-black/70 transition-colors">
+                  {item}
+                </span>
+              </label>
             ))}
           </div>
-          <button
-            type="button"
-            onClick={addCuidado}
-            className="font-sans text-xs uppercase tracking-widest text-muted hover:text-soft-black transition-colors"
-          >
-            + Agregar instrucción
-          </button>
+          <div>
+            <label className="block font-sans text-xs uppercase tracking-widest text-muted mb-1.5">
+              Otra instrucción (opcional)
+            </label>
+            <input
+              type="text"
+              value={form.cuidadoExtra}
+              onChange={(e) => set('cuidadoExtra', e.target.value)}
+              placeholder="Ej: Lavar por separado la primera vez"
+              className={Input}
+            />
+          </div>
         </section>
 
         {/* Imágenes */}
