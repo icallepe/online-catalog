@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { getActiveProducts } from '@/features/products/api';
+import { subscribeToActiveProducts } from '@/features/products/api';
 import { getCategories } from '@/features/categories/api';
 import { CatalogView } from '@/components/CatalogView';
 import type { Product } from '@/features/products/types';
@@ -13,11 +13,15 @@ export default function HomePage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    Promise.all([getActiveProducts(), getCategories()]).then(([p, c]) => {
+    getCategories().then(setCategories);
+
+    // Suscripción en tiempo real — se actualiza automáticamente cuando cambia stock o disponibilidad
+    const unsub = subscribeToActiveProducts((p) => {
       setProducts(p);
-      setCategories(c);
       setLoading(false);
     });
+
+    return unsub;
   }, []);
 
   return (

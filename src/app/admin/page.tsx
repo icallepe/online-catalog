@@ -5,7 +5,7 @@ import { onAuthStateChanged, signInWithEmailAndPassword, signOut, type User } fr
 import { auth } from '@/lib/firebase';
 import {
   getAllProductsForAdmin,
-  setProductAvailability,
+  adjustStock,
   createProduct,
   updateProduct,
   deleteProduct,
@@ -128,16 +128,21 @@ function Dashboard({ user }: { user: User }) {
     });
   }, []);
 
-  async function handleToggleAvailability(product: Product) {
-    const next = !(product.available ?? true);
-    await setProductAvailability(product.id, next);
-    setProducts((prev) => prev.map((p) => (p.id === product.id ? { ...p, available: next } : p)));
+  async function handleAdjustStock(productId: string, newStock: number) {
+    await adjustStock(productId, newStock);
+    setProducts((prev) =>
+      prev.map((p) => (p.id === productId ? { ...p, stock: newStock, available: newStock > 0 } : p))
+    );
   }
 
   async function handleNewSale(sale: Omit<Sale, 'id' | 'createdAt'>) {
     await createSaleAndMarkSold(sale, sale.productId);
     setProducts((prev) =>
-      prev.map((p) => (p.id === sale.productId ? { ...p, available: false } : p))
+      prev.map((p) => {
+        if (p.id !== sale.productId) return p;
+        const newStock = Math.max(0, (p.stock ?? 1) - 1);
+        return { ...p, stock: newStock, available: newStock > 0 };
+      })
     );
     setSales((prev) => [
       { ...sale, id: Date.now().toString(), createdAt: new Date().toISOString() },
@@ -203,7 +208,7 @@ function Dashboard({ user }: { user: User }) {
               />
             )}
             {tab === 'inventory' && (
-              <InventoryTab products={products} onToggle={handleToggleAvailability} />
+              <InventoryTab products={products} onAdjustStock={handleAdjustStock} />
             )}
             {tab === 'new-sale' && (
               <NewSaleTab
@@ -272,10 +277,13 @@ function ProductsTab({
       imageUrls = [...imageUrls, ...uploaded];
     }
 
+    const stockNum = Number(data.stock ?? 1);
     const payload = {
       ...data,
       images: imageUrls,
       thumbnail: imageUrls[0] ?? data.thumbnail,
+      stock: stockNum,
+      available: stockNum > 0,
     };
 
     if (editing) {
@@ -420,6 +428,7 @@ interface FormState {
   contactWhatsapp: string;
   existingImages: string[];
   status: 'active' | 'draft';
+  stock: string;
 }
 
 const DEFAULT_FORM: FormState = {
@@ -436,6 +445,7 @@ const DEFAULT_FORM: FormState = {
   contactWhatsapp: '+573026499648',
   existingImages: [],
   status: 'draft',
+  stock: '1',
 };
 
 function toFormState(p: Product): FormState {
@@ -453,6 +463,7 @@ function toFormState(p: Product): FormState {
     contactWhatsapp: p.contactWhatsapp ?? '+573026499648',
     existingImages: p.images ?? [],
     status: p.status,
+    stock: p.stock !== undefined ? String(p.stock) : '1',
   };
 }
 
@@ -536,6 +547,7 @@ function ProductForm({
     setSaving(true);
     try {
       const cleanCuidado = form.cuidado.filter((c) => c.trim());
+      const stockNum = form.stock ? Number(form.stock) : 1;
       await onSave(
         {
           name: form.name,
@@ -552,7 +564,8 @@ function ProductForm({
           images: form.existingImages,
           thumbnail: form.existingImages[0],
           status: asDraft ? 'draft' : form.status,
-          available: product?.available ?? true,
+          stock: stockNum,
+          available: stockNum > 0,
         },
         newFiles
       );
@@ -657,6 +670,21 @@ function ProductForm({
                 placeholder="Talla única"
                 className={Input}
               />
+            </div>
+            <div>
+              <Label>Unidades en stock *</Label>
+              <input
+                type="number"
+                value={form.stock}
+                onChange={(e) => set('stock', e.target.value)}
+                min={0}
+                required
+                placeholder="1"
+                className={Input}
+              />
+              <p className="font-sans text-xs text-muted mt-1">
+                Al llegar a 0 el producto se marca como agotado automáticamente.
+              </p>
             </div>
           </div>
 
@@ -850,44 +878,32 @@ function Label({ children }: { children: React.ReactNode }) {
 
 function InventoryTab({
   products,
-  onToggle,
+  onAdjustStock,
 }: {
   products: Product[];
-  onToggle: (p: Product) => Promise<void>;
+  onAdjustStock: (productId: string, newStock: number) => Promise<void>;
 }) {
-  const [toggling, setToggling] = useState<string | null>(null);
-
-  async function handleToggle(product: Product) {
-    setToggling(product.id);
-    await onToggle(product);
-    setToggling(null);
-  }
-
   const active = products.filter((p) => p.status === 'active');
   const drafts = products.filter((p) => p.status === 'draft');
+  const totalStock = active.reduce((sum, p) => sum + (p.stock ?? 1), 0);
+  const agotados = active.filter((p) => p.available === false).length;
 
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h2 className="font-heading text-2xl text-soft-black">Inventario</h2>
-        <div className="flex gap-4">
+        <div className="flex gap-5">
           <span className="font-sans text-xs text-muted">
-            <span className="text-soft-black font-medium">
-              {active.filter((p) => p.available !== false).length}
-            </span>{' '}
-            disponibles
+            <span className="text-soft-black font-medium">{totalStock}</span> unidades totales
           </span>
           <span className="font-sans text-xs text-muted">
-            <span className="text-soft-black font-medium">
-              {active.filter((p) => p.available === false).length}
-            </span>{' '}
-            agotados
+            <span className="text-soft-black font-medium">{agotados}</span> agotados
           </span>
         </div>
       </div>
 
       <div className="bg-white shadow-sm overflow-x-auto">
-        <table className="w-full min-w-[500px]">
+        <table className="w-full min-w-[560px]">
           <thead className="bg-[#f7f5f2]">
             <tr>
               <th className="px-4 py-3 text-left font-sans text-xs uppercase tracking-widest text-muted">
@@ -897,47 +913,20 @@ function InventoryTab({
                 Precio
               </th>
               <th className="px-4 py-3 text-center font-sans text-xs uppercase tracking-widest text-muted">
-                Stock
+                Estado
+              </th>
+              <th className="px-4 py-3 text-center font-sans text-xs uppercase tracking-widest text-muted">
+                Unidades
               </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
             {active.map((product) => (
-              <tr key={product.id} className="hover:bg-[#f7f5f2]/40 transition-colors">
-                <td className="px-4 py-4">
-                  <p className="font-sans text-sm text-soft-black">{product.name}</p>
-                  {product.sku && <p className="font-sans text-xs text-muted">{product.sku}</p>}
-                </td>
-                <td className="px-4 py-4 text-right font-sans text-sm text-soft-black">
-                  {product.price ? formatCOP(product.price) : '—'}
-                </td>
-                <td className="px-4 py-4 text-center">
-                  <button
-                    onClick={() => handleToggle(product)}
-                    disabled={toggling === product.id}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1 font-sans text-xs uppercase tracking-widest transition-colors disabled:opacity-40 ${
-                      product.available === false
-                        ? 'bg-red-50 text-red-600 hover:bg-red-100'
-                        : 'bg-green-50 text-green-700 hover:bg-green-100'
-                    }`}
-                  >
-                    <span
-                      className={`w-1.5 h-1.5 rounded-full ${
-                        product.available === false ? 'bg-red-500' : 'bg-green-500'
-                      }`}
-                    />
-                    {toggling === product.id
-                      ? '...'
-                      : product.available === false
-                        ? 'Agotado'
-                        : 'Disponible'}
-                  </button>
-                </td>
-              </tr>
+              <InventoryRow key={product.id} product={product} onAdjustStock={onAdjustStock} />
             ))}
             {active.length === 0 && (
               <tr>
-                <td colSpan={3} className="px-4 py-8 text-center font-sans text-sm text-muted">
+                <td colSpan={4} className="px-4 py-8 text-center font-sans text-sm text-muted">
                   No hay productos publicados.
                 </td>
               </tr>
@@ -959,6 +948,100 @@ function InventoryTab({
         </div>
       )}
     </div>
+  );
+}
+
+function InventoryRow({
+  product,
+  onAdjustStock,
+}: {
+  product: Product;
+  onAdjustStock: (productId: string, newStock: number) => Promise<void>;
+}) {
+  const currentStock = product.stock ?? 1;
+  const [editing, setEditing] = useState(false);
+  const [inputVal, setInputVal] = useState(String(currentStock));
+  const [saving, setSaving] = useState(false);
+
+  async function handleSave() {
+    const n = Math.max(0, Number(inputVal));
+    setSaving(true);
+    await onAdjustStock(product.id, n);
+    setSaving(false);
+    setEditing(false);
+  }
+
+  return (
+    <tr className="hover:bg-[#f7f5f2]/40 transition-colors">
+      <td className="px-4 py-4">
+        <p className="font-sans text-sm text-soft-black">{product.name}</p>
+        {product.sku && <p className="font-sans text-xs text-muted">{product.sku}</p>}
+      </td>
+      <td className="px-4 py-4 text-right font-sans text-sm text-soft-black">
+        {product.price ? formatCOP(product.price) : '—'}
+      </td>
+      <td className="px-4 py-4 text-center">
+        <span
+          className={`inline-flex items-center gap-1.5 px-2.5 py-1 font-sans text-xs uppercase tracking-widest ${
+            product.available === false ? 'bg-red-50 text-red-600' : 'bg-green-50 text-green-700'
+          }`}
+        >
+          <span
+            className={`w-1.5 h-1.5 rounded-full ${
+              product.available === false ? 'bg-red-500' : 'bg-green-500'
+            }`}
+          />
+          {product.available === false ? 'Agotado' : 'Disponible'}
+        </span>
+      </td>
+      <td className="px-4 py-4 text-center">
+        {editing ? (
+          <div className="flex items-center justify-center gap-2">
+            <input
+              type="number"
+              value={inputVal}
+              onChange={(e) => setInputVal(e.target.value)}
+              min={0}
+              className="w-16 border border-border px-2 py-1 font-sans text-sm text-center focus:outline-none focus:border-soft-black"
+              autoFocus
+            />
+            <button
+              onClick={handleSave}
+              disabled={saving}
+              className="font-sans text-xs text-soft-black hover:text-soft-black/60 uppercase tracking-widest disabled:opacity-40"
+            >
+              {saving ? '...' : 'OK'}
+            </button>
+            <button
+              onClick={() => {
+                setEditing(false);
+                setInputVal(String(currentStock));
+              }}
+              className="font-sans text-xs text-muted hover:text-soft-black"
+            >
+              ✕
+            </button>
+          </div>
+        ) : (
+          <button
+            onClick={() => {
+              setEditing(true);
+              setInputVal(String(currentStock));
+            }}
+            className="group flex items-center justify-center gap-2 mx-auto"
+          >
+            <span
+              className={`font-heading text-2xl ${currentStock === 0 ? 'text-red-500' : 'text-soft-black'}`}
+            >
+              {currentStock}
+            </span>
+            <span className="font-sans text-xs text-muted uppercase tracking-widest opacity-0 group-hover:opacity-100 transition-opacity">
+              editar
+            </span>
+          </button>
+        )}
+      </td>
+    </tr>
   );
 }
 

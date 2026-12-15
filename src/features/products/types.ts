@@ -16,6 +16,7 @@ export interface Product {
   composicion?: string;
   cuidado?: string[];
   available?: boolean;
+  stock?: number;
   createdAt?: string;
   updatedAt?: string;
 }

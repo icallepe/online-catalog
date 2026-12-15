@@ -4,6 +4,7 @@ import {
   deleteDoc,
   doc,
   getDocs,
+  onSnapshot,
   orderBy,
   query,
   Timestamp,
@@ -45,6 +46,21 @@ export async function getAllProductsForAdmin(): Promise<Product[]> {
 
 export async function setProductAvailability(id: string, available: boolean): Promise<void> {
   await updateDoc(doc(db, 'products', id), { available, updatedAt: Timestamp.now() });
+}
+
+export async function adjustStock(id: string, newStock: number): Promise<void> {
+  await updateDoc(doc(db, 'products', id), {
+    stock: newStock,
+    available: newStock > 0,
+    updatedAt: Timestamp.now(),
+  });
+}
+
+export function subscribeToActiveProducts(callback: (products: Product[]) => void): () => void {
+  const q = query(collection(db, 'products'), where('status', '==', 'active'));
+  return onSnapshot(q, (snapshot) => {
+    callback(snapshot.docs.map((d) => ({ id: d.id, ...d.data() }) as Product));
+  });
 }
 
 export async function createProduct(

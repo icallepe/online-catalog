@@ -2,11 +2,11 @@ import {
   collection,
   doc,
   getDocs,
-  query,
   orderBy,
+  query,
+  runTransaction,
   Timestamp,
   updateDoc,
-  writeBatch,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Sale } from './types';
@@ -15,15 +15,24 @@ export async function createSaleAndMarkSold(
   sale: Omit<Sale, 'id' | 'createdAt'>,
   productId: string
 ): Promise<void> {
-  const batch = writeBatch(db);
+  await runTransaction(db, async (tx) => {
+    const productRef = doc(db, 'products', productId);
+    const productSnap = await tx.get(productRef);
 
-  const saleRef = doc(collection(db, 'sales'));
-  batch.set(saleRef, { ...sale, createdAt: Timestamp.now() });
+    if (!productSnap.exists()) throw new Error('Producto no encontrado');
 
-  const productRef = doc(db, 'products', productId);
-  batch.update(productRef, { available: false, updatedAt: Timestamp.now() });
+    const currentStock: number = productSnap.data().stock ?? 1;
+    const newStock = Math.max(0, currentStock - 1);
 
-  await batch.commit();
+    const saleRef = doc(collection(db, 'sales'));
+    tx.set(saleRef, { ...sale, createdAt: Timestamp.now() });
+
+    tx.update(productRef, {
+      stock: newStock,
+      available: newStock > 0,
+      updatedAt: Timestamp.now(),
+    });
+  });
 }
 
 export async function updateSale(id: string, data: Partial<Omit<Sale, 'id'>>): Promise<void> {
