@@ -505,5 +505,35 @@
     "status": "active",
     "createdAt": "2026-11-30T00:00:00Z",
     "updatedAt": "2026-11-30T00:00:00Z"
+  },
+  {
+    "id": "pantalon-wide-leg-crochet-botanico",
+    "name": "Pantalón Wide Leg Crochet Botánico",
+    "slug": "pantalon-wide-leg-crochet-botanico",
+    "description": "Pantalón de silueta Wide Leg en crochet con motivo botánico floral que cubre toda la prenda. Su tejido calado aporta frescura y textura artesanal. Cintura elástica y caída amplia. Perfecto para un look bohemio o de playa.",
+    "categoryId": "pantalones",
+    "price": 85000,
+    "sku": "PAN-CRO-BOT-018",
+    "badge": "",
+    "tallas": "S-M",
+    "composicion": "Algodón",
+    "cuidado": [
+      "Lavar con agua fría.",
+      "Lavar con prendas de colores similares y preferiblemente al revés.",
+      "No usar blanqueador.",
+      "Evitar la secadora; secar a la sombra.",
+      "No planchar directamente sobre el crochet.",
+      "No dejar en remojo."
+    ],
+    "thumbnail": "/images/catalogo/delante_crochetBotanico.webp",
+    "images": [
+      "/images/catalogo/delante_crochetBotanico.webp",
+      "/images/catalogo/detalle_crochetBotanico.webp"
+    ],
+    "contactWhatsapp": "+573026499648",
+    "contactEmail": "hola@piera.com",
+    "status": "active",
+    "createdAt": "2026-12-15T00:00:00Z",
+    "updatedAt": "2026-12-15T00:00:00Z"
   }
 ]
