@@ -18,9 +18,7 @@ export function Header() {
       <div className="max-w-screen-xl mx-auto px-4 h-16 flex items-center justify-between">
         <Link
           href="/"
-          className={`font-heading text-2xl tracking-[0.25em] uppercase transition-colors ${
-            isHome ? 'text-ivory hover:text-ivory/70' : 'text-soft-black hover:text-muted'
-          }`}
+          className="font-heading text-2xl tracking-[0.25em] uppercase transition-colors text-soft-black hover:text-muted"
         >
           PIERA
         </Link>

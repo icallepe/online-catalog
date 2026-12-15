@@ -1,7 +1,7 @@
 import type { MetadataRoute } from 'next';
 import { getActiveProducts } from '@/features/products/api';
 
-const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://tu-proyecto.web.app';
+const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://wearpiera.com';
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const products = await getActiveProducts();

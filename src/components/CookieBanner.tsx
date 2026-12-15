@@ -41,13 +41,13 @@ export function CookieBanner() {
     >
       <div className="max-w-screen-xl mx-auto px-4 py-5 flex flex-col sm:flex-row items-start sm:items-center gap-4 justify-between">
         <p className="font-sans text-xs text-muted leading-relaxed max-w-xl">
-          Usamos tecnologías esenciales (Firebase) para que el sitio funcione correctamente. No
-          usamos cookies de seguimiento ni publicidad.{' '}
+          Usamos cookies esenciales para que el sitio funcione correctamente. Puedes aceptarlas o
+          limitarlas a las estrictamente necesarias.{' '}
           <Link
             href="/politica-cookies/"
             className="underline hover:text-terracotta transition-colors"
           >
-            Política de cookies
+            Más información
           </Link>
           .
         </p>
