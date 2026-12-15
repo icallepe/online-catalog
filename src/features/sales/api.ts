@@ -25,7 +25,10 @@ export async function createSaleAndMarkSold(
     const newStock = Math.max(0, currentStock - 1);
 
     const saleRef = doc(collection(db, 'sales'));
-    tx.set(saleRef, { ...sale, createdAt: Timestamp.now() });
+    const saleData = Object.fromEntries(
+      Object.entries({ ...sale, createdAt: Timestamp.now() }).filter(([, v]) => v !== undefined)
+    );
+    tx.set(saleRef, saleData);
 
     tx.update(productRef, {
       stock: newStock,
