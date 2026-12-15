@@ -295,6 +295,7 @@ function ProductsTab({
       <ProductForm
         product={editing}
         categories={categories}
+        existingSkus={products.map((p) => p.sku).filter(Boolean) as string[]}
         onSave={handleSave}
         onCancel={() => {
           setView('list');
@@ -563,14 +564,51 @@ function nameToSlug(name: string): string {
     .replace(/\s+/g, '-');
 }
 
+function generateSku(name: string, existingSkus: string[]): string {
+  const lower = name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+
+  const styles: [string, string][] = [
+    ['wide leg', 'WL'],
+    ['palazzo', 'PAL'],
+    ['baggy', 'BAG'],
+    ['cargo', 'CAR'],
+    ['recto', 'REC'],
+    ['acampanado', 'ACA'],
+    ['mom', 'MOM'],
+    ['jogger', 'JOG'],
+    ['culotte', 'CUL'],
+  ];
+  let style = 'PAN';
+  for (const [key, code] of styles) {
+    if (lower.includes(key)) {
+      style = code;
+      break;
+    }
+  }
+
+  const stop = new Set(['con', 'del', 'los', 'las', 'una', 'leg', 'wide', 'pantalon', 'the']);
+  const words = lower
+    .split(/\s+/)
+    .map((w) => w.replace(/[^a-z]/g, ''))
+    .filter((w) => w.length >= 3 && !stop.has(w));
+  const last = words[words.length - 1] ?? 'xxx';
+  const color = last.slice(0, 3).toUpperCase();
+
+  const prefix = `${style}-${color}-`;
+  const taken = existingSkus.filter((s) => s.startsWith(prefix)).length;
+  return `${prefix}${String(taken + 1).padStart(3, '0')}`;
+}
+
 function ProductForm({
   product,
   categories,
+  existingSkus,
   onSave,
   onCancel,
 }: {
   product: Product | null;
   categories: Category[];
+  existingSkus: string[];
   onSave: (data: Omit<Product, 'id' | 'createdAt' | 'updatedAt'>, files: File[]) => Promise<void>;
   onCancel: () => void;
 }) {
@@ -579,6 +617,7 @@ function ProductForm({
   const [previews, setPreviews] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [slugEdited, setSlugEdited] = useState(!!product);
+  const [skuEdited, setSkuEdited] = useState(!!product);
   const fileRef = useRef<HTMLInputElement>(null);
 
   function set<K extends keyof FormState>(key: K, value: FormState[K]) {
@@ -588,6 +627,7 @@ function ProductForm({
   function handleNameChange(name: string) {
     set('name', name);
     if (!slugEdited) set('slug', nameToSlug(name));
+    if (!skuEdited) set('sku', generateSku(name, existingSkus));
   }
 
   function handleFiles(e: React.ChangeEvent<HTMLInputElement>) {
@@ -688,15 +728,21 @@ function ProductForm({
           </h3>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
+            <div className="sm:col-span-2">
               <Label>Nombre *</Label>
               <input
                 type="text"
                 value={form.name}
                 onChange={(e) => handleNameChange(e.target.value)}
                 required
+                placeholder="Pantalón Wide Leg Satinado Malva"
                 className={Input}
               />
+              <p className="font-sans text-xs text-muted mt-1.5">
+                Formato:{' '}
+                <span className="text-soft-black">Pantalón [Estilo] [Material] [Color]</span>
+                {' · '}Estilos: Wide Leg · Recto · Baggy · Palazzo · Cargo · Culotte
+              </p>
             </div>
             <div>
               <Label>Slug (URL) *</Label>
@@ -709,7 +755,7 @@ function ProductForm({
                 }}
                 required
                 className={Input}
-                placeholder="pantalon-ejemplo"
+                placeholder="pantalon-wide-leg-malva"
               />
             </div>
             <div>
@@ -742,10 +788,18 @@ function ProductForm({
               <input
                 type="text"
                 value={form.sku}
-                onChange={(e) => set('sku', e.target.value)}
-                placeholder="PAN-EJ-001"
+                onChange={(e) => {
+                  setSkuEdited(true);
+                  set('sku', e.target.value);
+                }}
+                placeholder="WL-MAL-001"
                 className={Input}
               />
+              {!skuEdited && form.sku && (
+                <p className="font-sans text-xs text-muted mt-1">
+                  Autogenerado · edita para cambiar
+                </p>
+              )}
             </div>
             <div>
               <Label>Talla</Label>
