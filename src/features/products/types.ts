@@ -15,6 +15,7 @@ export interface Product {
   tallas?: string;
   composicion?: string;
   cuidado?: string[];
+  available?: boolean;
   createdAt?: string;
   updatedAt?: string;
 }

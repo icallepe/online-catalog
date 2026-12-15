@@ -34,8 +34,15 @@ export function ProductCard({ product }: ProductCardProps) {
           alt={product.name}
           fill
           sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
-          className="object-contain"
+          className={`object-contain transition-opacity ${product.available === false ? 'opacity-40' : ''}`}
         />
+        {product.available === false && (
+          <div className="absolute inset-0 flex items-center justify-center">
+            <span className="bg-white/90 font-sans text-xs uppercase tracking-widest text-muted px-3 py-1">
+              Agotado
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Información */}

@@ -3,9 +3,6 @@ import { Manrope } from 'next/font/google';
 import localFont from 'next/font/local';
 import Script from 'next/script';
 import './globals.css';
-import { Header } from '@/components/Header';
-import { Footer } from '@/components/Footer';
-import { CookieBanner } from '@/components/CookieBanner';
 
 const manrope = Manrope({
   subsets: ['latin'],
@@ -64,15 +61,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
           })(window,document,'script','dataLayer','GTM-WSVFHZK3');
         `}</Script>
-        <a href="#main-content" className="skip-link">
-          Ir al contenido principal
-        </a>
-        <Header />
-        <main id="main-content" tabIndex={-1}>
-          {children}
-        </main>
-        <Footer />
-        <CookieBanner />
+        {children}
       </body>
     </html>
   );

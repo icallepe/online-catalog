@@ -37,6 +37,16 @@ function buildWhatsAppUrl(product: Product): string {
 export function ContactButtons({ product }: ContactButtonsProps) {
   if (!product.contactWhatsapp) return null;
 
+  if (product.available === false) {
+    return (
+      <div className="flex flex-col gap-3">
+        <div className="flex items-center justify-center px-6 py-4 border border-border font-sans text-xs uppercase tracking-widest text-muted">
+          No disponible
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-3">
       <a

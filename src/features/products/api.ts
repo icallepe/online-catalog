@@ -1,11 +1,23 @@
-import { collection, getDocs, query, where } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+import {
+  addDoc,
+  collection,
+  deleteDoc,
+  doc,
+  getDocs,
+  orderBy,
+  query,
+  Timestamp,
+  updateDoc,
+  where,
+} from 'firebase/firestore';
+import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { db, storage } from '@/lib/firebase';
 import type { Product } from './types';
 
 export async function getActiveProducts(): Promise<Product[]> {
   const q = query(collection(db, 'products'), where('status', '==', 'active'));
   const snapshot = await getDocs(q);
-  return snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as Product));
+  return snapshot.docs.map((d) => ({ id: d.id, ...d.data() }) as Product);
 }
 
 export async function getProductBySlug(slug: string): Promise<Product | null> {
@@ -16,11 +28,55 @@ export async function getProductBySlug(slug: string): Promise<Product | null> {
   );
   const snapshot = await getDocs(q);
   if (snapshot.empty) return null;
-  const doc = snapshot.docs[0];
-  return { id: doc.id, ...doc.data() } as Product;
+  const d = snapshot.docs[0];
+  return { id: d.id, ...d.data() } as Product;
 }
 
 export async function getActiveProductSlugs(): Promise<string[]> {
   const products = await getActiveProducts();
   return products.map((p) => p.slug);
+}
+
+export async function getAllProductsForAdmin(): Promise<Product[]> {
+  const q = query(collection(db, 'products'), orderBy('createdAt', 'desc'));
+  const snapshot = await getDocs(q);
+  return snapshot.docs.map((d) => ({ id: d.id, ...d.data() }) as Product);
+}
+
+export async function setProductAvailability(id: string, available: boolean): Promise<void> {
+  await updateDoc(doc(db, 'products', id), { available, updatedAt: Timestamp.now() });
+}
+
+export async function createProduct(
+  data: Omit<Product, 'id' | 'createdAt' | 'updatedAt'>
+): Promise<string> {
+  const docRef = await addDoc(collection(db, 'products'), {
+    ...data,
+    available: true,
+    createdAt: Timestamp.now(),
+    updatedAt: Timestamp.now(),
+  });
+  return docRef.id;
+}
+
+export async function updateProduct(
+  id: string,
+  data: Partial<Omit<Product, 'id' | 'createdAt'>>
+): Promise<void> {
+  await updateDoc(doc(db, 'products', id), { ...data, updatedAt: Timestamp.now() });
+}
+
+export async function deleteProduct(id: string): Promise<void> {
+  await deleteDoc(doc(db, 'products', id));
+}
+
+export async function uploadProductImages(files: File[]): Promise<string[]> {
+  return Promise.all(
+    files.map(async (file) => {
+      const path = `products/${Date.now()}-${file.name.replace(/\s+/g, '_')}`;
+      const storageRef = ref(storage, path);
+      await uploadBytes(storageRef, file);
+      return getDownloadURL(storageRef);
+    })
+  );
 }
