@@ -1064,6 +1064,8 @@ function NewSaleTab({
   const [paymentStatus, setPaymentStatus] = useState<Sale['paymentStatus']>('pagado');
   const [date, setDate] = useState(todayISO());
   const [paymentDate, setPaymentDate] = useState(todayISO());
+  const [buyerName, setBuyerName] = useState('');
+  const [sellerName, setSellerName] = useState('Isabela');
   const [notes, setNotes] = useState('');
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
@@ -1088,10 +1090,13 @@ function NewSaleTab({
         paymentStatus,
         date,
         paymentDate: paymentStatus === 'pagado' ? paymentDate : undefined,
+        buyerName: buyerName.trim() || undefined,
+        sellerName: sellerName.trim() || undefined,
         notes: notes.trim() || undefined,
       });
       setProductId('');
       setPrice('');
+      setBuyerName('');
       setNotes('');
       setSuccess(true);
       setTimeout(() => setSuccess(false), 4000);
@@ -1169,6 +1174,26 @@ function NewSaleTab({
             ]}
             value={paymentStatus}
             onChange={(v) => setPaymentStatus(v as Sale['paymentStatus'])}
+          />
+        </Field>
+
+        <Field label="Cliente (opcional)">
+          <input
+            type="text"
+            value={buyerName}
+            onChange={(e) => setBuyerName(e.target.value)}
+            placeholder="Nombre del cliente"
+            className={Input}
+          />
+        </Field>
+
+        <Field label="Vendido por">
+          <input
+            type="text"
+            value={sellerName}
+            onChange={(e) => setSellerName(e.target.value)}
+            placeholder="Nombre de quien vendió"
+            className={Input}
           />
         </Field>
 
@@ -1317,6 +1342,12 @@ function SummaryTab({
                     </td>
                     <td className="px-4 py-3 font-sans text-xs text-muted uppercase hidden sm:table-cell">
                       {sale.channel} · {sale.paymentMethod}
+                      {sale.buyerName && (
+                        <span className="normal-case block text-soft-black">{sale.buyerName}</span>
+                      )}
+                      {sale.sellerName && (
+                        <span className="normal-case block">por {sale.sellerName}</span>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-center">
                       <span
@@ -1381,6 +1412,13 @@ function PendingSaleRow({
           <p className="font-sans text-xs text-muted">
             {formatDate(sale.date)} · {sale.channel} · {sale.paymentMethod} ·{' '}
             {formatCOP(sale.price)}
+            {(sale.buyerName || sale.sellerName) && (
+              <span className="block">
+                {sale.buyerName && `Cliente: ${sale.buyerName}`}
+                {sale.buyerName && sale.sellerName && ' · '}
+                {sale.sellerName && `Vendido por: ${sale.sellerName}`}
+              </span>
+            )}
           </p>
         </div>
         <button

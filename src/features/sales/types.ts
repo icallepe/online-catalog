@@ -9,6 +9,8 @@ export interface Sale {
   paymentStatus: 'pagado' | 'pendiente';
   date: string;
   paymentDate?: string;
+  buyerName?: string;
+  sellerName?: string;
   notes?: string;
   createdAt?: string;
 }
