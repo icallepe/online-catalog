@@ -63,15 +63,22 @@ export function subscribeToActiveProducts(callback: (products: Product[]) => voi
   });
 }
 
+function stripUndefined(obj: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(obj).filter(([, v]) => v !== undefined));
+}
+
 export async function createProduct(
   data: Omit<Product, 'id' | 'createdAt' | 'updatedAt'>
 ): Promise<string> {
-  const docRef = await addDoc(collection(db, 'products'), {
-    ...data,
-    available: true,
-    createdAt: Timestamp.now(),
-    updatedAt: Timestamp.now(),
-  });
+  const docRef = await addDoc(
+    collection(db, 'products'),
+    stripUndefined({
+      ...data,
+      available: true,
+      createdAt: Timestamp.now(),
+      updatedAt: Timestamp.now(),
+    })
+  );
   return docRef.id;
 }
 
@@ -79,7 +86,7 @@ export async function updateProduct(
   id: string,
   data: Partial<Omit<Product, 'id' | 'createdAt'>>
 ): Promise<void> {
-  await updateDoc(doc(db, 'products', id), { ...data, updatedAt: Timestamp.now() });
+  await updateDoc(doc(db, 'products', id), stripUndefined({ ...data, updatedAt: Timestamp.now() }));
 }
 
 export async function deleteProduct(id: string): Promise<void> {
