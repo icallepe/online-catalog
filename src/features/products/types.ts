@@ -17,6 +17,7 @@ export interface Product {
   cuidado?: string[];
   available?: boolean;
   stock?: number;
+  tipo?: string;
   createdAt?: string;
   updatedAt?: string;
 }

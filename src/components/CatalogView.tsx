@@ -10,55 +10,101 @@ interface CatalogViewProps {
   categories: Category[];
 }
 
+// Estilos reconocidos por categoría (orden: más largo primero para match correcto)
+const TIPOS_POR_CATEGORIA: Record<string, string[]> = {
+  pantalones: ['Wide Leg', 'Balloon', 'Palazzo', 'Culotte', 'Cargo', 'Baggy', 'Recto', 'Capri'],
+  blusas: ['Manga Globo', 'Escote en V', 'Sin Mangas', 'Campesina', 'Crop'],
+};
+
+function getTipo(product: Product): string | null {
+  if (product.tipo) return product.tipo;
+  const estilos =
+    TIPOS_POR_CATEGORIA[product.categoryId] ?? Object.values(TIPOS_POR_CATEGORIA).flat();
+  // Ordenar por longitud desc para que "Wide Leg" gane sobre "Wide"
+  const sorted = [...estilos].sort((a, b) => b.length - a.length);
+  const name = product.name.toLowerCase();
+  return sorted.find((e) => name.includes(e.toLowerCase())) ?? null;
+}
+
 export function CatalogView({ products, categories }: CatalogViewProps) {
   const [activeCategory, setActiveCategory] = useState<string>('');
+  const [activeTipo, setActiveTipo] = useState<string>('');
 
-  const filtered = useMemo(() => {
-    return products.filter((p) => {
-      return activeCategory === '' || p.categoryId === activeCategory;
+  // Productos filtrados por categoría
+  const byCategory = useMemo(
+    () => (activeCategory ? products.filter((p) => p.categoryId === activeCategory) : products),
+    [products, activeCategory]
+  );
+
+  // Tipos disponibles en la selección actual, ordenados alfabéticamente
+  const tiposDisponibles = useMemo(() => {
+    const set = new Set<string>();
+    byCategory.forEach((p) => {
+      const t = getTipo(p);
+      if (t) set.add(t);
     });
-  }, [products, activeCategory]);
+    return Array.from(set).sort();
+  }, [byCategory]);
+
+  // Resultado final aplicando el filtro de tipo
+  const filtered = useMemo(
+    () => (activeTipo ? byCategory.filter((p) => getTipo(p) === activeTipo) : byCategory),
+    [byCategory, activeTipo]
+  );
+
+  function selectCategory(cat: string) {
+    setActiveCategory(cat);
+    setActiveTipo(''); // reinicia tipo al cambiar categoría
+  }
 
   return (
     <div>
-      {/* Filtro por categoría — solo visible cuando hay más de una */}
+      {/* ── Fila 1: filtro por categoría ── */}
       {categories.length > 1 && (
         <div
           role="group"
           aria-label="Filtrar por categoría"
-          className="flex flex-wrap gap-2 mb-10 pb-4 border-b border-border"
+          className="flex flex-wrap gap-2 mb-4 pb-4 border-b border-border"
         >
-          <button
-            onClick={() => setActiveCategory('')}
-            aria-pressed={activeCategory === ''}
-            className={[
-              'font-sans text-xs uppercase tracking-widest px-3 py-1.5 transition-colors',
-              activeCategory === ''
-                ? 'bg-soft-black text-white'
-                : 'text-muted hover:text-soft-black',
-            ].join(' ')}
-          >
+          <FilterButton active={activeCategory === ''} onClick={() => selectCategory('')}>
             Todo
-          </button>
+          </FilterButton>
           {categories.map((cat) => (
-            <button
+            <FilterButton
               key={cat.id}
-              onClick={() => setActiveCategory(cat.id)}
-              aria-pressed={activeCategory === cat.id}
-              className={[
-                'font-sans text-xs uppercase tracking-widest px-3 py-1.5 transition-colors',
-                activeCategory === cat.id
-                  ? 'bg-soft-black text-white'
-                  : 'text-muted hover:text-soft-black',
-              ].join(' ')}
+              active={activeCategory === cat.id}
+              onClick={() => selectCategory(cat.id)}
             >
               {cat.name}
-            </button>
+            </FilterButton>
           ))}
         </div>
       )}
 
-      {/* Grid de productos */}
+      {/* ── Fila 2: filtro por tipo/estilo ── */}
+      {tiposDisponibles.length > 1 && (
+        <div
+          role="group"
+          aria-label="Filtrar por tipo"
+          className="flex flex-wrap gap-2 mb-10 pb-4 border-b border-border"
+        >
+          <FilterButton active={activeTipo === ''} onClick={() => setActiveTipo('')} secondary>
+            Todos los estilos
+          </FilterButton>
+          {tiposDisponibles.map((tipo) => (
+            <FilterButton
+              key={tipo}
+              active={activeTipo === tipo}
+              onClick={() => setActiveTipo(tipo)}
+              secondary
+            >
+              {tipo}
+            </FilterButton>
+          ))}
+        </div>
+      )}
+
+      {/* ── Grid de productos ── */}
       <div aria-live="polite" aria-atomic="false">
         {filtered.length === 0 ? (
           <div className="py-24 text-center">
@@ -75,5 +121,36 @@ export function CatalogView({ products, categories }: CatalogViewProps) {
         )}
       </div>
     </div>
+  );
+}
+
+function FilterButton({
+  active,
+  onClick,
+  children,
+  secondary = false,
+}: {
+  active: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+  secondary?: boolean;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      aria-pressed={active}
+      className={[
+        'font-sans text-xs uppercase tracking-widest px-3 py-1.5 transition-colors border',
+        active
+          ? secondary
+            ? 'border-soft-black bg-soft-black text-white'
+            : 'bg-soft-black border-soft-black text-white'
+          : secondary
+            ? 'border-border text-muted hover:border-soft-black hover:text-soft-black'
+            : 'border-transparent text-muted hover:text-soft-black',
+      ].join(' ')}
+    >
+      {children}
+    </button>
   );
 }

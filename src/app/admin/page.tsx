@@ -541,11 +541,17 @@ const CUIDADO_PREDEFINIDO = [
   'Lavar con colores similares',
 ] as const;
 
+const TIPOS_POR_CATEGORIA: Record<string, string[]> = {
+  pantalones: ['Wide Leg', 'Balloon', 'Palazzo', 'Culotte', 'Cargo', 'Baggy', 'Recto', 'Capri'],
+  blusas: ['Manga Globo', 'Escote en V', 'Sin Mangas', 'Campesina', 'Crop'],
+};
+
 interface FormState {
   name: string;
   slug: string;
   description: string;
   categoryId: string;
+  tipo: string;
   price: string;
   sku: string;
   tallas: string;
@@ -565,6 +571,7 @@ const DEFAULT_FORM: FormState = {
   slug: '',
   description: '',
   categoryId: 'pantalones',
+  tipo: '',
   price: '',
   sku: '',
   tallas: 'Talla única',
@@ -583,6 +590,7 @@ function toFormState(p: Product): FormState {
     slug: p.slug,
     description: p.description,
     categoryId: p.categoryId,
+    tipo: p.tipo ?? '',
     price: p.price !== undefined ? String(p.price) : '',
     sku: p.sku ?? '',
     tallas: p.tallas ?? 'Talla única',
@@ -735,6 +743,7 @@ function ProductForm({
           slug: form.slug,
           description: form.description,
           categoryId: form.categoryId,
+          tipo: form.tipo || undefined,
           price: form.price ? Number(form.price) : undefined,
           sku: form.sku || undefined,
           tallas: form.tallas || undefined,
@@ -826,7 +835,10 @@ function ProductForm({
               <Label>Categoría</Label>
               <select
                 value={form.categoryId}
-                onChange={(e) => set('categoryId', e.target.value)}
+                onChange={(e) => {
+                  set('categoryId', e.target.value);
+                  set('tipo', '');
+                }}
                 className={Input}
               >
                 {categories.map((c) => (
@@ -836,6 +848,23 @@ function ProductForm({
                 ))}
               </select>
             </div>
+            {(TIPOS_POR_CATEGORIA[form.categoryId]?.length ?? 0) > 0 && (
+              <div>
+                <Label>Tipo / Estilo</Label>
+                <select
+                  value={form.tipo}
+                  onChange={(e) => set('tipo', e.target.value)}
+                  className={Input}
+                >
+                  <option value="">— Seleccionar —</option>
+                  {(TIPOS_POR_CATEGORIA[form.categoryId] ?? []).map((t) => (
+                    <option key={t} value={t}>
+                      {t}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
             <div>
               <Label>Precio (COP)</Label>
               <input
