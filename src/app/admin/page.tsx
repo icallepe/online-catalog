@@ -17,7 +17,7 @@ import type { Product } from '@/features/products/types';
 import type { Category } from '@/features/categories/types';
 import type { Sale } from '@/features/sales/types';
 
-type Tab = 'products' | 'inventory' | 'new-sale' | 'summary';
+type Tab = 'products' | 'new-sale' | 'summary';
 
 /* ══════════════════════════════════════════════════════════
    TOP LEVEL
@@ -137,17 +137,10 @@ function Dashboard({ user }: { user: User }) {
 
   async function handleNewSale(sale: Omit<Sale, 'id' | 'createdAt'>) {
     await createSaleAndMarkSold(sale, sale.productId);
-    setProducts((prev) =>
-      prev.map((p) => {
-        if (p.id !== sale.productId) return p;
-        const newStock = Math.max(0, (p.stock ?? 1) - 1);
-        return { ...p, stock: newStock, available: newStock > 0 };
-      })
-    );
-    setSales((prev) => [
-      { ...sale, id: Date.now().toString(), createdAt: new Date().toISOString() },
-      ...prev,
-    ]);
+    // Reload from Firestore to guarantee UI is in sync
+    const [freshProducts, freshSales] = await Promise.all([getAllProductsForAdmin(), getSales()]);
+    setProducts(freshProducts);
+    setSales(freshSales);
   }
 
   async function handleMarkPaid(sale: Sale, paymentDate: string) {
@@ -159,7 +152,6 @@ function Dashboard({ user }: { user: User }) {
 
   const tabs: { key: Tab; label: string }[] = [
     { key: 'products', label: 'Productos' },
-    { key: 'inventory', label: 'Inventario' },
     { key: 'new-sale', label: 'Registrar venta' },
     { key: 'summary', label: 'Resumen' },
   ];
@@ -205,10 +197,8 @@ function Dashboard({ user }: { user: User }) {
                 products={products}
                 categories={categories}
                 onProductsChange={setProducts}
+                onAdjustStock={handleAdjustStock}
               />
-            )}
-            {tab === 'inventory' && (
-              <InventoryTab products={products} onAdjustStock={handleAdjustStock} />
             )}
             {tab === 'new-sale' && (
               <NewSaleTab
@@ -236,10 +226,12 @@ function ProductsTab({
   products,
   categories,
   onProductsChange,
+  onAdjustStock,
 }: {
   products: Product[];
   categories: Category[];
   onProductsChange: (p: Product[]) => void;
+  onAdjustStock: (productId: string, newStock: number) => Promise<void>;
 }) {
   const [view, setView] = useState<ProductsView>('list');
   const [editing, setEditing] = useState<Product | null>(null);
@@ -333,7 +325,7 @@ function ProductsTab({
       </div>
 
       <div className="bg-white shadow-sm overflow-x-auto">
-        <table className="w-full min-w-[560px]">
+        <table className="w-full min-w-[700px]">
           <thead className="bg-[#f7f5f2]">
             <tr>
               <th className="px-4 py-3 text-left font-sans text-xs uppercase tracking-widest text-muted">
@@ -343,7 +335,10 @@ function ProductsTab({
                 Precio
               </th>
               <th className="px-4 py-3 text-center font-sans text-xs uppercase tracking-widest text-muted">
-                Estado
+                Publicación
+              </th>
+              <th className="px-4 py-3 text-center font-sans text-xs uppercase tracking-widest text-muted">
+                Stock
               </th>
               <th className="px-4 py-3 text-center font-sans text-xs uppercase tracking-widest text-muted">
                 Acciones
@@ -352,53 +347,19 @@ function ProductsTab({
           </thead>
           <tbody className="divide-y divide-border">
             {products.map((product) => (
-              <tr key={product.id} className="hover:bg-[#f7f5f2]/40 transition-colors">
-                <td className="px-4 py-3">
-                  <p className="font-sans text-sm text-soft-black">{product.name}</p>
-                  {product.sku && <p className="font-sans text-xs text-muted">{product.sku}</p>}
-                </td>
-                <td className="px-4 py-3 text-right font-sans text-sm text-soft-black">
-                  {product.price ? formatCOP(product.price) : '—'}
-                </td>
-                <td className="px-4 py-3 text-center">
-                  <button
-                    onClick={() => handleToggleStatus(product)}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1 font-sans text-xs uppercase tracking-widest transition-colors ${
-                      product.status === 'active'
-                        ? 'bg-soft-black/5 text-soft-black hover:bg-soft-black/10'
-                        : 'bg-[#f0f0f0] text-muted hover:bg-[#e8e8e8]'
-                    }`}
-                  >
-                    <span
-                      className={`w-1.5 h-1.5 rounded-full ${
-                        product.status === 'active' ? 'bg-green-500' : 'bg-gray-400'
-                      }`}
-                    />
-                    {product.status === 'active' ? 'Publicado' : 'Borrador'}
-                  </button>
-                </td>
-                <td className="px-4 py-3">
-                  <div className="flex items-center justify-center gap-3">
-                    <button
-                      onClick={() => openEdit(product)}
-                      className="font-sans text-xs text-muted hover:text-soft-black uppercase tracking-widest transition-colors"
-                    >
-                      Editar
-                    </button>
-                    <button
-                      onClick={() => handleDelete(product)}
-                      disabled={deleting === product.id}
-                      className="font-sans text-xs text-red-400 hover:text-red-600 uppercase tracking-widest transition-colors disabled:opacity-40"
-                    >
-                      {deleting === product.id ? '...' : 'Eliminar'}
-                    </button>
-                  </div>
-                </td>
-              </tr>
+              <ProductRow
+                key={product.id}
+                product={product}
+                deleting={deleting === product.id}
+                onEdit={() => openEdit(product)}
+                onDelete={() => handleDelete(product)}
+                onToggleStatus={() => handleToggleStatus(product)}
+                onAdjustStock={onAdjustStock}
+              />
             ))}
             {products.length === 0 && (
               <tr>
-                <td colSpan={4} className="px-4 py-10 text-center font-sans text-sm text-muted">
+                <td colSpan={5} className="px-4 py-10 text-center font-sans text-sm text-muted">
                   No hay productos. Crea el primero.
                 </td>
               </tr>
@@ -407,6 +368,131 @@ function ProductsTab({
         </table>
       </div>
     </div>
+  );
+}
+
+function ProductRow({
+  product,
+  deleting,
+  onEdit,
+  onDelete,
+  onToggleStatus,
+  onAdjustStock,
+}: {
+  product: Product;
+  deleting: boolean;
+  onEdit: () => void;
+  onDelete: () => void;
+  onToggleStatus: () => void;
+  onAdjustStock: (productId: string, newStock: number) => Promise<void>;
+}) {
+  const currentStock = product.stock ?? 1;
+  const [editingStock, setEditingStock] = useState(false);
+  const [inputVal, setInputVal] = useState(String(currentStock));
+  const [savingStock, setSavingStock] = useState(false);
+
+  async function handleStockSave() {
+    const n = Math.max(0, Number(inputVal));
+    setSavingStock(true);
+    await onAdjustStock(product.id, n);
+    setSavingStock(false);
+    setEditingStock(false);
+  }
+
+  return (
+    <tr className="hover:bg-[#f7f5f2]/40 transition-colors">
+      <td className="px-4 py-3">
+        <p className="font-sans text-sm text-soft-black">{product.name}</p>
+        {product.sku && <p className="font-sans text-xs text-muted">{product.sku}</p>}
+      </td>
+      <td className="px-4 py-3 text-right font-sans text-sm text-soft-black">
+        {product.price ? formatCOP(product.price) : '—'}
+      </td>
+      <td className="px-4 py-3 text-center">
+        <button
+          onClick={onToggleStatus}
+          className={`inline-flex items-center gap-1.5 px-3 py-1 font-sans text-xs uppercase tracking-widest transition-colors ${
+            product.status === 'active'
+              ? 'bg-soft-black/5 text-soft-black hover:bg-soft-black/10'
+              : 'bg-[#f0f0f0] text-muted hover:bg-[#e8e8e8]'
+          }`}
+        >
+          <span
+            className={`w-1.5 h-1.5 rounded-full ${product.status === 'active' ? 'bg-green-500' : 'bg-gray-400'}`}
+          />
+          {product.status === 'active' ? 'Publicado' : 'Borrador'}
+        </button>
+      </td>
+      <td className="px-4 py-3 text-center">
+        {editingStock ? (
+          <div className="flex items-center justify-center gap-2">
+            <input
+              type="number"
+              value={inputVal}
+              onChange={(e) => setInputVal(e.target.value)}
+              min={0}
+              className="w-16 border border-border px-2 py-1 font-sans text-sm text-center focus:outline-none focus:border-soft-black"
+              autoFocus
+            />
+            <button
+              onClick={handleStockSave}
+              disabled={savingStock}
+              className="font-sans text-xs text-soft-black hover:text-soft-black/60 uppercase tracking-widest disabled:opacity-40"
+            >
+              {savingStock ? '...' : 'OK'}
+            </button>
+            <button
+              onClick={() => {
+                setEditingStock(false);
+                setInputVal(String(currentStock));
+              }}
+              className="font-sans text-xs text-muted hover:text-soft-black"
+            >
+              ✕
+            </button>
+          </div>
+        ) : (
+          <button
+            onClick={() => {
+              setEditingStock(true);
+              setInputVal(String(currentStock));
+            }}
+            className="group flex items-center justify-center gap-2 mx-auto"
+          >
+            <span
+              className={`inline-flex items-center gap-1.5 font-sans text-sm ${
+                product.available === false ? 'text-red-500' : 'text-soft-black'
+              }`}
+            >
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${product.available === false ? 'bg-red-500' : 'bg-green-500'}`}
+              />
+              {currentStock === 0 ? 'Agotado' : currentStock}
+            </span>
+            <span className="font-sans text-xs text-muted uppercase tracking-widest opacity-0 group-hover:opacity-100 transition-opacity">
+              editar
+            </span>
+          </button>
+        )}
+      </td>
+      <td className="px-4 py-3">
+        <div className="flex items-center justify-center gap-3">
+          <button
+            onClick={onEdit}
+            className="font-sans text-xs text-muted hover:text-soft-black uppercase tracking-widest transition-colors"
+          >
+            Editar
+          </button>
+          <button
+            onClick={onDelete}
+            disabled={deleting}
+            className="font-sans text-xs text-red-400 hover:text-red-600 uppercase tracking-widest transition-colors disabled:opacity-40"
+          >
+            {deleting ? '...' : 'Eliminar'}
+          </button>
+        </div>
+      </td>
+    </tr>
   );
 }
 
@@ -873,179 +959,6 @@ function Label({ children }: { children: React.ReactNode }) {
 }
 
 /* ══════════════════════════════════════════════════════════
-   INVENTARIO TAB
-══════════════════════════════════════════════════════════ */
-
-function InventoryTab({
-  products,
-  onAdjustStock,
-}: {
-  products: Product[];
-  onAdjustStock: (productId: string, newStock: number) => Promise<void>;
-}) {
-  const active = products.filter((p) => p.status === 'active');
-  const drafts = products.filter((p) => p.status === 'draft');
-  const totalStock = active.reduce((sum, p) => sum + (p.stock ?? 1), 0);
-  const agotados = active.filter((p) => p.available === false).length;
-
-  return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h2 className="font-heading text-2xl text-soft-black">Inventario</h2>
-        <div className="flex gap-5">
-          <span className="font-sans text-xs text-muted">
-            <span className="text-soft-black font-medium">{totalStock}</span> unidades totales
-          </span>
-          <span className="font-sans text-xs text-muted">
-            <span className="text-soft-black font-medium">{agotados}</span> agotados
-          </span>
-        </div>
-      </div>
-
-      <div className="bg-white shadow-sm overflow-x-auto">
-        <table className="w-full min-w-[560px]">
-          <thead className="bg-[#f7f5f2]">
-            <tr>
-              <th className="px-4 py-3 text-left font-sans text-xs uppercase tracking-widest text-muted">
-                Producto
-              </th>
-              <th className="px-4 py-3 text-right font-sans text-xs uppercase tracking-widest text-muted">
-                Precio
-              </th>
-              <th className="px-4 py-3 text-center font-sans text-xs uppercase tracking-widest text-muted">
-                Estado
-              </th>
-              <th className="px-4 py-3 text-center font-sans text-xs uppercase tracking-widest text-muted">
-                Unidades
-              </th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border">
-            {active.map((product) => (
-              <InventoryRow key={product.id} product={product} onAdjustStock={onAdjustStock} />
-            ))}
-            {active.length === 0 && (
-              <tr>
-                <td colSpan={4} className="px-4 py-8 text-center font-sans text-sm text-muted">
-                  No hay productos publicados.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
-
-      {drafts.length > 0 && (
-        <div>
-          <p className="font-sans text-xs uppercase tracking-widest text-muted mb-3">Borradores</p>
-          <div className="bg-white shadow-sm divide-y divide-border">
-            {drafts.map((p) => (
-              <div key={p.id} className="px-4 py-3 font-sans text-sm text-muted">
-                {p.name}
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function InventoryRow({
-  product,
-  onAdjustStock,
-}: {
-  product: Product;
-  onAdjustStock: (productId: string, newStock: number) => Promise<void>;
-}) {
-  const currentStock = product.stock ?? 1;
-  const [editing, setEditing] = useState(false);
-  const [inputVal, setInputVal] = useState(String(currentStock));
-  const [saving, setSaving] = useState(false);
-
-  async function handleSave() {
-    const n = Math.max(0, Number(inputVal));
-    setSaving(true);
-    await onAdjustStock(product.id, n);
-    setSaving(false);
-    setEditing(false);
-  }
-
-  return (
-    <tr className="hover:bg-[#f7f5f2]/40 transition-colors">
-      <td className="px-4 py-4">
-        <p className="font-sans text-sm text-soft-black">{product.name}</p>
-        {product.sku && <p className="font-sans text-xs text-muted">{product.sku}</p>}
-      </td>
-      <td className="px-4 py-4 text-right font-sans text-sm text-soft-black">
-        {product.price ? formatCOP(product.price) : '—'}
-      </td>
-      <td className="px-4 py-4 text-center">
-        <span
-          className={`inline-flex items-center gap-1.5 px-2.5 py-1 font-sans text-xs uppercase tracking-widest ${
-            product.available === false ? 'bg-red-50 text-red-600' : 'bg-green-50 text-green-700'
-          }`}
-        >
-          <span
-            className={`w-1.5 h-1.5 rounded-full ${
-              product.available === false ? 'bg-red-500' : 'bg-green-500'
-            }`}
-          />
-          {product.available === false ? 'Agotado' : 'Disponible'}
-        </span>
-      </td>
-      <td className="px-4 py-4 text-center">
-        {editing ? (
-          <div className="flex items-center justify-center gap-2">
-            <input
-              type="number"
-              value={inputVal}
-              onChange={(e) => setInputVal(e.target.value)}
-              min={0}
-              className="w-16 border border-border px-2 py-1 font-sans text-sm text-center focus:outline-none focus:border-soft-black"
-              autoFocus
-            />
-            <button
-              onClick={handleSave}
-              disabled={saving}
-              className="font-sans text-xs text-soft-black hover:text-soft-black/60 uppercase tracking-widest disabled:opacity-40"
-            >
-              {saving ? '...' : 'OK'}
-            </button>
-            <button
-              onClick={() => {
-                setEditing(false);
-                setInputVal(String(currentStock));
-              }}
-              className="font-sans text-xs text-muted hover:text-soft-black"
-            >
-              ✕
-            </button>
-          </div>
-        ) : (
-          <button
-            onClick={() => {
-              setEditing(true);
-              setInputVal(String(currentStock));
-            }}
-            className="group flex items-center justify-center gap-2 mx-auto"
-          >
-            <span
-              className={`font-heading text-2xl ${currentStock === 0 ? 'text-red-500' : 'text-soft-black'}`}
-            >
-              {currentStock}
-            </span>
-            <span className="font-sans text-xs text-muted uppercase tracking-widest opacity-0 group-hover:opacity-100 transition-opacity">
-              editar
-            </span>
-          </button>
-        )}
-      </td>
-    </tr>
-  );
-}
-
-/* ══════════════════════════════════════════════════════════
    REGISTRAR VENTA TAB
 ══════════════════════════════════════════════════════════ */
 
@@ -1069,6 +982,7 @@ function NewSaleTab({
   const [notes, setNotes] = useState('');
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [submitError, setSubmitError] = useState('');
 
   const selected = products.find((p) => p.id === productId);
   useEffect(() => {
@@ -1079,6 +993,7 @@ function NewSaleTab({
     e.preventDefault();
     if (!selected) return;
     setLoading(true);
+    setSubmitError('');
     try {
       await onSubmit({
         productId,
@@ -1100,6 +1015,9 @@ function NewSaleTab({
       setNotes('');
       setSuccess(true);
       setTimeout(() => setSuccess(false), 4000);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Error desconocido';
+      setSubmitError(`No se pudo registrar la venta: ${msg}`);
     } finally {
       setLoading(false);
     }
@@ -1111,7 +1029,13 @@ function NewSaleTab({
 
       {success && (
         <div className="bg-green-50 border border-green-200 px-4 py-3 font-sans text-sm text-green-700">
-          ✓ Venta registrada — producto marcado como agotado en el sitio.
+          ✓ Venta registrada — inventario actualizado.
+        </div>
+      )}
+
+      {submitError && (
+        <div className="bg-red-50 border border-red-200 px-4 py-3 font-sans text-sm text-red-700">
+          {submitError}
         </div>
       )}
 
