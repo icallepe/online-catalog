@@ -265,12 +265,26 @@ function ProductsTab({
     onProductsChange(products.map((p) => (p.id === product.id ? { ...p, status: next } : p)));
   }
 
-  async function handleSave(data: Omit<Product, 'id' | 'createdAt' | 'updatedAt'>, files: File[]) {
-    let imageUrls: string[] = data.images ?? [];
+  async function handleSave(
+    data: Omit<Product, 'id' | 'createdAt' | 'updatedAt'>,
+    files: File[],
+    slotKinds: Array<'existing' | 'new'>
+  ) {
+    // Upload new files first (in slot order)
+    const uploadedUrls = files.length > 0 ? await uploadProductImages(files) : [];
 
-    if (files.length > 0) {
-      const uploaded = await uploadProductImages(files);
-      imageUrls = [...imageUrls, ...uploaded];
+    // Rebuild final image array in the user's chosen order
+    let eIdx = 0,
+      nIdx = 0;
+    const imageUrls: string[] = [];
+    for (const kind of slotKinds) {
+      if (kind === 'existing') {
+        const url = (data.images ?? [])[eIdx++];
+        if (url) imageUrls.push(url);
+      } else {
+        const url = uploadedUrls[nIdx++];
+        if (url) imageUrls.push(url);
+      }
     }
 
     const stockNum = Number(data.stock ?? 1);
@@ -540,10 +554,11 @@ interface FormState {
   cuidadoExtra: string;
   badge: string;
   contactWhatsapp: string;
-  existingImages: string[];
   status: 'active' | 'draft';
   stock: string;
 }
+
+type ImageSlot = { kind: 'existing'; url: string } | { kind: 'new'; file: File; preview: string };
 
 const DEFAULT_FORM: FormState = {
   name: '',
@@ -558,7 +573,6 @@ const DEFAULT_FORM: FormState = {
   cuidadoExtra: '',
   badge: '',
   contactWhatsapp: '+573026499648',
-  existingImages: [],
   status: 'draft',
   stock: '1',
 };
@@ -581,7 +595,6 @@ function toFormState(p: Product): FormState {
       .join(', '),
     badge: p.badge ?? '',
     contactWhatsapp: p.contactWhatsapp ?? '+573026499648',
-    existingImages: p.images ?? [],
     status: p.status,
     stock: p.stock !== undefined ? String(p.stock) : '1',
   };
@@ -642,12 +655,17 @@ function ProductForm({
   product: Product | null;
   categories: Category[];
   existingSkus: string[];
-  onSave: (data: Omit<Product, 'id' | 'createdAt' | 'updatedAt'>, files: File[]) => Promise<void>;
+  onSave: (
+    data: Omit<Product, 'id' | 'createdAt' | 'updatedAt'>,
+    files: File[],
+    slotKinds: Array<'existing' | 'new'>
+  ) => Promise<void>;
   onCancel: () => void;
 }) {
   const [form, setForm] = useState<FormState>(product ? toFormState(product) : DEFAULT_FORM);
-  const [newFiles, setNewFiles] = useState<File[]>([]);
-  const [previews, setPreviews] = useState<string[]>([]);
+  const [slots, setSlots] = useState<ImageSlot[]>(() =>
+    (product?.images ?? []).map((url) => ({ kind: 'existing' as const, url }))
+  );
   const [saving, setSaving] = useState(false);
   const [slugEdited, setSlugEdited] = useState(!!product);
   const [skuEdited, setSkuEdited] = useState(!!product);
@@ -665,22 +683,30 @@ function ProductForm({
 
   function handleFiles(e: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files ?? []);
-    setNewFiles((prev) => [...prev, ...files]);
-    setPreviews((prev) => [...prev, ...files.map((f) => URL.createObjectURL(f))]);
+    const newSlots: ImageSlot[] = files.map((file) => ({
+      kind: 'new',
+      file,
+      preview: URL.createObjectURL(file),
+    }));
+    setSlots((prev) => [...prev, ...newSlots]);
+    e.target.value = '';
   }
 
-  function removeExisting(url: string) {
-    set(
-      'existingImages',
-      form.existingImages.filter((u) => u !== url)
-    );
-  }
-
-  function removeNew(index: number) {
-    setNewFiles((prev) => prev.filter((_, i) => i !== index));
-    setPreviews((prev) => {
-      URL.revokeObjectURL(prev[index]);
+  function removeSlot(index: number) {
+    setSlots((prev) => {
+      const slot = prev[index];
+      if (slot.kind === 'new') URL.revokeObjectURL(slot.preview);
       return prev.filter((_, i) => i !== index);
+    });
+  }
+
+  function moveSlot(from: number, to: number) {
+    if (to < 0 || to >= slots.length) return;
+    setSlots((prev) => {
+      const arr = [...prev];
+      const [item] = arr.splice(from, 1);
+      arr.splice(to, 0, item);
+      return arr;
     });
   }
 
@@ -700,6 +726,9 @@ function ProductForm({
         ...(form.cuidadoExtra.trim() ? [form.cuidadoExtra.trim()] : []),
       ];
       const stockNum = form.stock ? Number(form.stock) : 1;
+      const existingUrls = slots.filter((s) => s.kind === 'existing').map((s) => s.url);
+      const newFiles = slots.filter((s) => s.kind === 'new').map((s) => s.file);
+      const slotKinds = slots.map((s) => s.kind);
       await onSave(
         {
           name: form.name,
@@ -713,23 +742,19 @@ function ProductForm({
           cuidado: cleanCuidado.length ? cleanCuidado : undefined,
           badge: form.badge || undefined,
           contactWhatsapp: form.contactWhatsapp || undefined,
-          images: form.existingImages,
-          thumbnail: form.existingImages[0],
+          images: existingUrls,
+          thumbnail: existingUrls[0],
           status: asDraft ? 'draft' : form.status,
           stock: stockNum,
           available: stockNum > 0,
         },
-        newFiles
+        newFiles,
+        slotKinds
       );
     } finally {
       setSaving(false);
     }
   }
-
-  const allImages = [
-    ...form.existingImages.map((url) => ({ type: 'existing' as const, url })),
-    ...previews.map((url, i) => ({ type: 'new' as const, url, index: i })),
-  ];
 
   return (
     <div className="space-y-6">
@@ -971,45 +996,77 @@ function ProductForm({
           <h3 className="font-sans text-xs uppercase tracking-widest text-muted border-b border-border pb-3">
             Imágenes
           </h3>
-          {allImages.length > 0 && (
-            <div className="flex flex-wrap gap-3">
-              {allImages.map((img) =>
-                img.type === 'existing' ? (
-                  <div key={img.url} className="relative w-24 h-24 bg-[#f0f0f0]">
+
+          {slots.length > 0 && (
+            <div className="space-y-2">
+              {slots.map((slot, i) => {
+                const imgUrl = slot.kind === 'existing' ? slot.url : slot.preview;
+                const isFirst = i === 0;
+                return (
+                  <div
+                    key={imgUrl}
+                    className={`flex items-center gap-3 p-2 border ${isFirst ? 'border-soft-black bg-soft-black/[0.03]' : 'border-border'}`}
+                  >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={img.url} alt="" className="w-full h-full object-cover" />
-                    <button
-                      type="button"
-                      onClick={() => removeExisting(img.url)}
-                      className="absolute top-1 right-1 w-5 h-5 bg-white/90 flex items-center justify-center font-sans text-xs text-muted hover:text-red-500"
-                    >
-                      ✕
-                    </button>
-                    {img.url === (form.existingImages[0] ?? allImages[0]?.url) && (
-                      <span className="absolute bottom-0 left-0 right-0 bg-soft-black/70 font-sans text-[9px] text-white text-center py-0.5">
-                        Principal
-                      </span>
-                    )}
+                    <img src={imgUrl} alt="" className="w-16 h-16 object-cover flex-shrink-0" />
+
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-sans text-xs font-medium text-soft-black">
+                          Foto {i + 1}
+                        </span>
+                        {isFirst && (
+                          <span className="font-sans text-[10px] uppercase tracking-widest bg-soft-black text-white px-1.5 py-0.5">
+                            Catálogo · Home
+                          </span>
+                        )}
+                        {slot.kind === 'new' && (
+                          <span className="font-sans text-[10px] text-muted uppercase tracking-widest">
+                            Sin guardar
+                          </span>
+                        )}
+                      </div>
+                      {!isFirst && (
+                        <p className="font-sans text-[10px] text-muted mt-0.5">
+                          Detalle del producto
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-1 flex-shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => moveSlot(i, i - 1)}
+                        disabled={i === 0}
+                        title={i === 1 ? 'Hacer principal (catálogo)' : 'Subir'}
+                        className="w-7 h-7 flex items-center justify-center font-sans text-sm text-muted hover:text-soft-black disabled:opacity-20 transition-colors border border-border hover:border-soft-black disabled:hover:border-border"
+                      >
+                        ↑
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => moveSlot(i, i + 1)}
+                        disabled={i === slots.length - 1}
+                        title="Bajar"
+                        className="w-7 h-7 flex items-center justify-center font-sans text-sm text-muted hover:text-soft-black disabled:opacity-20 transition-colors border border-border hover:border-soft-black disabled:hover:border-border"
+                      >
+                        ↓
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => removeSlot(i)}
+                        title="Eliminar"
+                        className="w-7 h-7 flex items-center justify-center font-sans text-xs text-muted hover:text-red-500 transition-colors border border-border hover:border-red-300"
+                      >
+                        ✕
+                      </button>
+                    </div>
                   </div>
-                ) : (
-                  <div key={img.index} className="relative w-24 h-24 bg-[#f0f0f0]">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={img.url} alt="" className="w-full h-full object-cover" />
-                    <button
-                      type="button"
-                      onClick={() => removeNew(img.index)}
-                      className="absolute top-1 right-1 w-5 h-5 bg-white/90 flex items-center justify-center font-sans text-xs text-muted hover:text-red-500"
-                    >
-                      ✕
-                    </button>
-                    <span className="absolute bottom-0 left-0 right-0 bg-soft-black/40 font-sans text-[9px] text-white text-center py-0.5">
-                      Nueva
-                    </span>
-                  </div>
-                )
-              )}
+                );
+              })}
             </div>
           )}
+
           <div>
             <input
               ref={fileRef}
@@ -1026,9 +1083,11 @@ function ProductForm({
             >
               + Subir imágenes
             </button>
-            <p className="font-sans text-xs text-muted mt-2">
-              La primera imagen es la principal del catálogo.
-            </p>
+            {slots.length === 0 && (
+              <p className="font-sans text-xs text-muted mt-2">
+                La primera foto aparece en el catálogo. Usa ↑ ↓ para cambiar el orden.
+              </p>
+            )}
           </div>
         </section>
 
