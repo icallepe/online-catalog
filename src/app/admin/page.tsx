@@ -151,10 +151,10 @@ function Dashboard({ user }: { user: User }) {
   }
 
   const tabs: { key: Tab; label: string }[] = [
-    { key: 'products', label: 'Productos' },
+    { key: 'products', label: 'Inventario' },
     { key: 'new-sale', label: 'Registrar venta' },
     { key: 'summary', label: 'Resumen' },
-    { key: 'categories', label: 'Categorías' },
+    { key: 'categories', label: 'Productos' },
   ];
 
   return (
