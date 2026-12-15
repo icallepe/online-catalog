@@ -11,13 +11,13 @@ import {
   deleteProduct,
   uploadProductImages,
 } from '@/features/products/api';
-import { getCategories } from '@/features/categories/api';
+import { getCategories, addCategory, deleteCategory } from '@/features/categories/api';
 import { createSaleAndMarkSold, getSales, updateSale } from '@/features/sales/api';
 import type { Product } from '@/features/products/types';
 import type { Category } from '@/features/categories/types';
 import type { Sale } from '@/features/sales/types';
 
-type Tab = 'products' | 'new-sale' | 'summary';
+type Tab = 'products' | 'new-sale' | 'summary' | 'categories';
 
 /* ══════════════════════════════════════════════════════════
    TOP LEVEL
@@ -154,6 +154,7 @@ function Dashboard({ user }: { user: User }) {
     { key: 'products', label: 'Productos' },
     { key: 'new-sale', label: 'Registrar venta' },
     { key: 'summary', label: 'Resumen' },
+    { key: 'categories', label: 'Categorías' },
   ];
 
   return (
@@ -208,6 +209,9 @@ function Dashboard({ user }: { user: User }) {
             )}
             {tab === 'summary' && (
               <SummaryTab sales={sales} products={products} onMarkPaid={handleMarkPaid} />
+            )}
+            {tab === 'categories' && (
+              <CategoriesTab categories={categories} onCategoriesChange={setCategories} />
             )}
           </>
         )}
@@ -757,14 +761,27 @@ function ProductForm({
                 value={form.name}
                 onChange={(e) => handleNameChange(e.target.value)}
                 required
-                placeholder="Pantalón Wide Leg Satinado Malva"
+                placeholder={
+                  form.categoryId === 'blusas'
+                    ? 'Blusa Campesina Lino Blanca'
+                    : 'Pantalón Wide Leg Satinado Malva'
+                }
                 className={Input}
               />
-              <p className="font-sans text-xs text-muted mt-1.5">
-                Formato:{' '}
-                <span className="text-soft-black">Pantalón [Estilo] [Material] [Color]</span>
-                {' · '}Estilos: Wide Leg · Recto · Baggy · Palazzo · Cargo · Culotte
-              </p>
+              {form.categoryId === 'pantalones' && (
+                <p className="font-sans text-xs text-muted mt-1.5">
+                  Formato:{' '}
+                  <span className="text-soft-black">Pantalón [Estilo] [Material] [Color]</span>
+                  {' · '}Estilos: Wide Leg · Recto · Baggy · Palazzo · Cargo · Culotte
+                </p>
+              )}
+              {form.categoryId === 'blusas' && (
+                <p className="font-sans text-xs text-muted mt-1.5">
+                  Formato:{' '}
+                  <span className="text-soft-black">Blusa [Estilo] [Material] [Color]</span>
+                  {' · '}Estilos: Campesina · Manga globo · Escote en V · Sin mangas · Crop
+                </p>
+              )}
             </div>
             <div>
               <Label>Slug (URL) *</Label>
@@ -1471,6 +1488,129 @@ function PendingSaleRow({
           </button>
         </div>
       )}
+    </div>
+  );
+}
+
+/* ══════════════════════════════════════════════════════════
+   CATEGORÍAS TAB
+══════════════════════════════════════════════════════════ */
+
+function CategoriesTab({
+  categories,
+  onCategoriesChange,
+}: {
+  categories: Category[];
+  onCategoriesChange: (cats: Category[]) => void;
+}) {
+  const [name, setName] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState<string | null>(null);
+  const [error, setError] = useState('');
+
+  function nameToSlug(n: string) {
+    return n
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[̀-ͯ]/g, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)/g, '');
+  }
+
+  async function handleAdd(e: React.FormEvent) {
+    e.preventDefault();
+    const slug = nameToSlug(name);
+    if (!slug) return;
+    if (categories.some((c) => c.id === slug)) {
+      setError('Ya existe una categoría con ese nombre.');
+      return;
+    }
+    setSaving(true);
+    setError('');
+    try {
+      const maxOrder = categories.reduce((m, c) => Math.max(m, c.order), 0);
+      const newCat: Category = { id: slug, name: name.trim(), slug, order: maxOrder + 1 };
+      await addCategory({ name: newCat.name, slug, order: newCat.order });
+      onCategoriesChange([...categories, newCat].sort((a, b) => a.order - b.order));
+      setName('');
+    } catch {
+      setError('Error al guardar. Intenta de nuevo.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleDelete(id: string) {
+    setDeleting(id);
+    try {
+      await deleteCategory(id);
+      onCategoriesChange(categories.filter((c) => c.id !== id));
+    } finally {
+      setDeleting(null);
+    }
+  }
+
+  return (
+    <div className="max-w-lg space-y-8">
+      <div>
+        <h2 className="font-heading text-2xl text-soft-black mb-1">Categorías</h2>
+        <p className="font-sans text-xs text-muted">
+          Las categorías aparecen como filtros en el catálogo cuando hay más de una.
+        </p>
+      </div>
+
+      {/* Lista actual */}
+      <div className="bg-white border border-border divide-y divide-border">
+        {categories.length === 0 && (
+          <p className="font-sans text-sm text-muted px-4 py-6">Sin categorías.</p>
+        )}
+        {categories.map((cat) => (
+          <div key={cat.id} className="flex items-center justify-between px-4 py-3">
+            <div>
+              <span className="font-sans text-sm text-soft-black">{cat.name}</span>
+              <span className="font-sans text-xs text-muted ml-2">/{cat.slug}</span>
+            </div>
+            <button
+              onClick={() => handleDelete(cat.id)}
+              disabled={deleting === cat.id}
+              className="font-sans text-xs text-red-500 hover:text-red-700 disabled:opacity-40 transition-colors uppercase tracking-widest"
+            >
+              {deleting === cat.id ? '...' : 'Eliminar'}
+            </button>
+          </div>
+        ))}
+      </div>
+
+      {/* Agregar nueva */}
+      <form onSubmit={handleAdd} className="space-y-3">
+        <h3 className="font-sans text-xs uppercase tracking-widest text-muted">Nueva categoría</h3>
+        {error && <p className="font-sans text-xs text-red-600 bg-red-50 px-3 py-2">{error}</p>}
+        <div className="flex gap-3">
+          <input
+            type="text"
+            value={name}
+            onChange={(e) => {
+              setName(e.target.value);
+              setError('');
+            }}
+            placeholder="Ej: Blusas"
+            required
+            className={`${Input} flex-1`}
+          />
+          <button
+            type="submit"
+            disabled={saving || !name.trim()}
+            className="bg-soft-black text-white px-5 font-sans text-xs uppercase tracking-widest hover:bg-soft-black/80 disabled:opacity-40 transition-colors"
+          >
+            {saving ? '...' : 'Agregar'}
+          </button>
+        </div>
+        {name && (
+          <p className="font-sans text-xs text-muted">
+            Slug: <span className="text-soft-black">{nameToSlug(name)}</span>
+          </p>
+        )}
+      </form>
     </div>
   );
 }
