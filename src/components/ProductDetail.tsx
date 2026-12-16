@@ -97,6 +97,25 @@ export function ProductDetailView({
                 <p className="font-sans text-sm text-soft-black font-medium">{product.tallas}</p>
               </div>
             )}
+            {(product.cadera || product.largo) && (
+              <div className="flex flex-col gap-2">
+                <p className="font-sans text-xs text-muted uppercase tracking-widest">Tallaje</p>
+                <div className="flex flex-col gap-1">
+                  {product.cadera && (
+                    <div className="flex justify-between font-sans text-sm">
+                      <span className="text-muted">Cadera</span>
+                      <span className="text-soft-black font-medium">{product.cadera}</span>
+                    </div>
+                  )}
+                  {product.largo && (
+                    <div className="flex justify-between font-sans text-sm">
+                      <span className="text-muted">Largo</span>
+                      <span className="text-soft-black font-medium">{product.largo}</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
             <ContactButtons product={product} />
             <hr className="border-border" />
             <ProductAccordion items={accordionItems} />
