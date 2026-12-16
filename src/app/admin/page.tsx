@@ -577,8 +577,8 @@ const DEFAULT_FORM: FormState = {
   price: '',
   sku: '',
   tallas: 'Talla única',
-  cadera: 'hasta 120 cm',
-  largo: '100 cm',
+  cadera: '',
+  largo: '',
   composicion: '',
   cuidado: [],
   cuidadoExtra: '',
@@ -598,8 +598,8 @@ function toFormState(p: Product): FormState {
     price: p.price !== undefined ? String(p.price) : '',
     sku: p.sku ?? '',
     tallas: p.tallas ?? 'Talla única',
-    cadera: p.cadera ?? 'hasta 120 cm',
-    largo: p.largo ?? '100 cm',
+    cadera: p.cadera ?? '',
+    largo: p.largo ?? '',
     composicion: p.composicion ?? '',
     cuidado: (p.cuidado ?? []).filter((c) =>
       (CUIDADO_PREDEFINIDO as readonly string[]).includes(c)
