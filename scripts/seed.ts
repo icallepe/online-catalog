@@ -42,30 +42,23 @@ type RawProduct = {
   updatedAt?: string;
 };
 
+// Merge (upsert): only writes docs listed in items; never deletes existing docs.
 async function seedCollection<T extends { id: string }>(
   collectionName: string,
   items: T[]
 ): Promise<void> {
-  // Borra todos los documentos existentes antes de insertar
-  const existing = await db.collection(collectionName).listDocuments();
-  if (existing.length > 0) {
-    const deleteBatch = db.batch();
-    existing.forEach((ref) => deleteBatch.delete(ref));
-    await deleteBatch.commit();
-  }
-
   const batch = db.batch();
   for (const item of items) {
     const { id, ...data } = item;
     const ref = db.collection(collectionName).doc(id);
-    batch.set(ref, {
-      ...data,
-      createdAt: Timestamp.now(),
-      updatedAt: Timestamp.now(),
-    });
+    batch.set(
+      ref,
+      { ...data, updatedAt: Timestamp.now() },
+      { merge: true } // preserves fields not in JSON (stock, available, etc.)
+    );
   }
   await batch.commit();
-  console.log(`✓ ${collectionName}: ${items.length} documentos subidos`);
+  console.log(`✓ ${collectionName}: ${items.length} documentos actualizados`);
 }
 
 async function main() {
