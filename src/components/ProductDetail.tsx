@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -97,7 +97,7 @@ export function ProductDetailView({
                 <p className="font-sans text-sm text-soft-black font-medium">{product.tallas}</p>
               </div>
             )}
-            {(product.cadera || product.largo) && (
+            {product.categoryId !== 'blusas' && (product.cadera || product.largo) && (
               <div className="flex flex-col gap-2">
                 <p className="font-sans text-xs text-muted uppercase tracking-widest">Tallaje</p>
                 <div className="flex flex-col gap-1">
