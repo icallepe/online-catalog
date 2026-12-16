@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useEffect, useRef, useState } from 'react';
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut, type User } from 'firebase/auth';
@@ -627,9 +627,12 @@ function nameToSlug(name: string): string {
 function generateSku(name: string, existingSkus: string[]): string {
   const lower = name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
-  const styles: [string, string][] = [
+  const isBlusas = lower.includes('blusa');
+
+  const panStyles: [string, string][] = [
     ['wide leg', 'WL'],
     ['palazzo', 'PAL'],
+    ['balloon', 'BAL'],
     ['baggy', 'BAG'],
     ['cargo', 'CAR'],
     ['recto', 'REC'],
@@ -638,15 +641,36 @@ function generateSku(name: string, existingSkus: string[]): string {
     ['jogger', 'JOG'],
     ['culotte', 'CUL'],
   ];
-  let style = 'PAN';
-  for (const [key, code] of styles) {
+  const bluStyles: [string, string][] = [
+    ['manga globo', 'MGL'],
+    ['campesina', 'CAM'],
+    ['escote', 'ESC'],
+    ['crop', 'CRP'],
+    ['sin mangas', 'SML'],
+    ['manga larga', 'MLG'],
+  ];
+
+  let style = isBlusas ? 'BLU' : 'PAN';
+  const styleList = isBlusas ? bluStyles : panStyles;
+  for (const [key, code] of styleList) {
     if (lower.includes(key)) {
       style = code;
       break;
     }
   }
 
-  const stop = new Set(['con', 'del', 'los', 'las', 'una', 'leg', 'wide', 'pantalon', 'the']);
+  const stop = new Set([
+    'con',
+    'del',
+    'los',
+    'las',
+    'una',
+    'leg',
+    'wide',
+    'pantalon',
+    'blusa',
+    'the',
+  ]);
   const words = lower
     .split(/\s+/)
     .map((w) => w.replace(/[^a-z]/g, ''))
