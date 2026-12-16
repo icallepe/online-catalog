@@ -555,6 +555,8 @@ interface FormState {
   price: string;
   sku: string;
   tallas: string;
+  cadera: string;
+  largo: string;
   composicion: string;
   cuidado: string[];
   cuidadoExtra: string;
@@ -575,6 +577,8 @@ const DEFAULT_FORM: FormState = {
   price: '',
   sku: '',
   tallas: 'Talla única',
+  cadera: 'hasta 120 cm',
+  largo: '100 cm',
   composicion: '',
   cuidado: [],
   cuidadoExtra: '',
@@ -594,6 +598,8 @@ function toFormState(p: Product): FormState {
     price: p.price !== undefined ? String(p.price) : '',
     sku: p.sku ?? '',
     tallas: p.tallas ?? 'Talla única',
+    cadera: p.cadera ?? 'hasta 120 cm',
+    largo: p.largo ?? '100 cm',
     composicion: p.composicion ?? '',
     cuidado: (p.cuidado ?? []).filter((c) =>
       (CUIDADO_PREDEFINIDO as readonly string[]).includes(c)
@@ -747,6 +753,8 @@ function ProductForm({
           price: form.price ? Number(form.price) : undefined,
           sku: form.sku || undefined,
           tallas: form.tallas || undefined,
+          cadera: form.cadera || undefined,
+          largo: form.largo || undefined,
           composicion: form.composicion || undefined,
           cuidado: cleanCuidado.length ? cleanCuidado : undefined,
           badge: form.badge || undefined,
@@ -901,6 +909,26 @@ function ProductForm({
                 value={form.tallas}
                 onChange={(e) => set('tallas', e.target.value)}
                 placeholder="Talla única"
+                className={Input}
+              />
+            </div>
+            <div>
+              <Label>Cadera (tallaje)</Label>
+              <input
+                type="text"
+                value={form.cadera}
+                onChange={(e) => set('cadera', e.target.value)}
+                placeholder="hasta 120 cm"
+                className={Input}
+              />
+            </div>
+            <div>
+              <Label>Largo (tallaje)</Label>
+              <input
+                type="text"
+                value={form.largo}
+                onChange={(e) => set('largo', e.target.value)}
+                placeholder="100 cm"
                 className={Input}
               />
             </div>
