@@ -2,6 +2,7 @@ import {
   addDoc,
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDocs,
   onSnapshot,
@@ -63,8 +64,12 @@ export function subscribeToActiveProducts(callback: (products: Product[]) => voi
   });
 }
 
-function stripUndefined(obj: Record<string, unknown>): Record<string, unknown> {
-  return Object.fromEntries(Object.entries(obj).filter(([, v]) => v !== undefined));
+function normalizeForFirestore(obj: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(obj)
+      .filter(([, v]) => v !== undefined)
+      .map(([k, v]) => [k, v === null ? deleteField() : v])
+  );
 }
 
 export async function createProduct(
@@ -72,7 +77,7 @@ export async function createProduct(
 ): Promise<string> {
   const docRef = await addDoc(
     collection(db, 'products'),
-    stripUndefined({
+    normalizeForFirestore({
       ...data,
       available: true,
       createdAt: Timestamp.now(),
@@ -86,7 +91,10 @@ export async function updateProduct(
   id: string,
   data: Partial<Omit<Product, 'id' | 'createdAt'>>
 ): Promise<void> {
-  await updateDoc(doc(db, 'products', id), stripUndefined({ ...data, updatedAt: Timestamp.now() }));
+  await updateDoc(
+    doc(db, 'products', id),
+    normalizeForFirestore({ ...data, updatedAt: Timestamp.now() })
+  );
 }
 
 export async function deleteProduct(id: string): Promise<void> {
