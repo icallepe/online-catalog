@@ -26,10 +26,10 @@ import {
 import type { Product } from '@/features/products/types';
 import type { Category } from '@/features/categories/types';
 import type { Sale } from '@/features/sales/types';
-import CostsTab, { ProductCostEditor } from './CostsTab';
-import MaterialsTab from './MaterialsTab';
+import CostsTab from './costs/CostsTab';
+import { ProductCostEditor } from './costs/ProductCostsSection';
 
-type Tab = 'products' | 'new-sale' | 'summary' | 'costs' | 'materials' | 'categories';
+type Tab = 'products' | 'new-sale' | 'summary' | 'costs' | 'categories';
 
 /* ══════════════════════════════════════════════════════════
    TOP LEVEL
@@ -177,7 +177,6 @@ function Dashboard({ user }: { user: User }) {
     { key: 'new-sale', label: 'Registrar venta' },
     { key: 'summary', label: 'Resumen' },
     { key: 'costs', label: 'Costos' },
-    { key: 'materials', label: 'Materiales' },
     { key: 'categories', label: 'Productos' },
   ];
 
@@ -244,15 +243,8 @@ function Dashboard({ user }: { user: User }) {
                 categories={categories}
                 fixedCosts={fixedCosts}
                 onProductsChange={setProducts}
-                onFixedCostsChange={setFixedCosts}
-              />
-            )}
-            {tab === 'materials' && (
-              <MaterialsTab
-                products={products}
-                materials={materials}
                 onMaterialsChange={setMaterials}
-                onProductsChange={setProducts}
+                onFixedCostsChange={setFixedCosts}
               />
             )}
             {tab === 'categories' && (

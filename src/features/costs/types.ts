@@ -55,8 +55,14 @@ interface WithCosts {
 export interface FixedCost {
   id: string;
   name: string;
+  /** Costo por prenda (siempre calculado: monto fijo, o compra por lote ÷ unidades × unidades por prenda). */
   amount: number;
   categoryId?: string;
+  /** Datos de la compra por lote, si se ingresó así (ej: 500 bolsas por 100.000). */
+  purchaseTotal?: number;
+  purchaseQty?: number;
+  /** Unidades del lote que gasta cada prenda (ej: 1 bolsa por prenda). */
+  perGarmentQty?: number;
 }
 
 export function fixedCostsFor(product: { categoryId?: string }, fixed: FixedCost[]): FixedCost[] {
@@ -127,5 +133,9 @@ export interface Material {
   id: string;
   name: string;
   unit: CostUnit;
+  /** Precio por metro o unidad (siempre calculado: directo, o total pagado ÷ cantidad comprada). */
   unitPrice: number;
+  /** Datos de la compra por lote, si se ingresó así (ej: rollo de 30 m por 540.000). */
+  purchaseTotal?: number;
+  purchaseQty?: number;
 }

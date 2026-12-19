@@ -12,25 +12,24 @@ import {
   type CostUnit,
   type Material,
 } from '@/features/costs/types';
+import {
+  BtnDanger,
+  BtnLink,
+  BtnPrimary,
+  Input,
+  Lbl,
+  PurchaseFields,
+  emptyPurchase,
+  formatCOP,
+  formatQty,
+  purchaseFrom,
+  purchaseLotData,
+  purchaseUnitPrice,
+  purchaseValid,
+  type PurchaseValue,
+} from './shared';
 
-const Input =
-  'w-full border border-border px-3 py-2.5 font-sans text-sm text-soft-black bg-white focus:outline-none focus:border-soft-black';
-const Lbl = 'block font-sans text-xs uppercase tracking-widest text-muted mb-1.5';
-const BtnPrimary =
-  'bg-soft-black text-white px-5 py-2.5 font-sans text-xs uppercase tracking-widest hover:bg-soft-black/80 disabled:opacity-40 transition-colors';
-
-function formatCOP(amount: number) {
-  return new Intl.NumberFormat('es-CO', {
-    style: 'currency',
-    currency: 'COP',
-    currencyDisplay: 'code',
-    maximumFractionDigits: 0,
-  }).format(amount);
-}
-
-function formatQty(n: number) {
-  return new Intl.NumberFormat('es-CO', { maximumFractionDigits: 2 }).format(n);
-}
+const unitPlural: Record<CostUnit, string> = { metro: 'metros', unidad: 'unidades' };
 
 /** Guarda las líneas de costo de un producto y devuelve el producto actualizado. */
 async function saveCostItems(product: Product, costItems: CostItem[]): Promise<Product> {
@@ -49,11 +48,33 @@ function lineFor(material: Material, qty: number): CostItem {
   };
 }
 
+function PriceFields({
+  unit,
+  value,
+  onChange,
+}: {
+  unit: CostUnit;
+  value: PurchaseValue;
+  onChange: (v: PurchaseValue) => void;
+}) {
+  return (
+    <PurchaseFields
+      value={value}
+      onChange={onChange}
+      directToggle={`Sé el precio por ${unit}`}
+      directLabel={`Precio por ${unit} (COP)`}
+      lotQtyLabel={`Cantidad comprada (${unitPlural[unit]})`}
+      perUnitResult={`por ${unit}`}
+    />
+  );
+}
+
 /* ══════════════════════════════════════════════════════════
-   PESTAÑA MATERIALES
+   SECCIÓN: MATERIALES
+   Telas (por metro) e insumos (por unidad) que se enlazan a los productos.
 ══════════════════════════════════════════════════════════ */
 
-export default function MaterialsTab({
+export default function MaterialsSection({
   products,
   materials,
   onMaterialsChange,
@@ -66,7 +87,7 @@ export default function MaterialsTab({
 }) {
   const [name, setName] = useState('');
   const [unit, setUnit] = useState<CostUnit>('metro');
-  const [unitPrice, setUnitPrice] = useState('');
+  const [price, setPrice] = useState<PurchaseValue>(emptyPurchase());
   const [linkProductId, setLinkProductId] = useState('');
   const [linkQty, setLinkQty] = useState('');
   const [saving, setSaving] = useState(false);
@@ -74,11 +95,7 @@ export default function MaterialsTab({
 
   const linkProduct = products.find((p) => p.id === linkProductId);
   const wantsLink = !!linkProductId;
-  const canSubmit =
-    !!name.trim() &&
-    Number(unitPrice) >= 0 &&
-    unitPrice !== '' &&
-    (!wantsLink || Number(linkQty) > 0);
+  const canSubmit = !!name.trim() && purchaseValid(price) && (!wantsLink || Number(linkQty) > 0);
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
@@ -86,7 +103,12 @@ export default function MaterialsTab({
     setSaving(true);
     setError('');
     try {
-      const data = { name: name.trim(), unit, unitPrice: Number(unitPrice) };
+      const data = {
+        name: name.trim(),
+        unit,
+        unitPrice: purchaseUnitPrice(price),
+        ...purchaseLotData(price),
+      };
       const id = await addMaterial(data);
       const material: Material = { id, ...data };
       onMaterialsChange([...materials, material].sort((a, b) => a.name.localeCompare(b.name)));
@@ -100,7 +122,7 @@ export default function MaterialsTab({
       }
 
       setName('');
-      setUnitPrice('');
+      setPrice(emptyPurchase());
       setLinkQty('');
     } catch {
       setError('No se pudo guardar. Intenta de nuevo.');
@@ -110,22 +132,19 @@ export default function MaterialsTab({
   }
 
   return (
-    <div className="space-y-8 max-w-3xl">
-      <div>
-        <h2 className="font-heading text-2xl text-soft-black mb-1">Materiales</h2>
-        <p className="font-sans text-xs text-muted">
-          Crea tus telas e insumos una vez, con su precio por metro o por unidad, y enlázalos a los
-          productos que los usan. Si cambias el precio de un material, puedes actualizar el costo de
-          todos los productos enlazados.
-        </p>
-      </div>
+    <section className="space-y-6 max-w-3xl">
+      <p className="font-sans text-xs text-muted">
+        Telas e insumos que cambian de una prenda a otra. Créalos una vez con su precio (o con lo
+        que pagaste por el lote) y enlázalos a los productos que los usan. Si cambias el precio,
+        puedes actualizar todos los productos enlazados.
+      </p>
 
       <form onSubmit={handleCreate} className="bg-white p-5 shadow-sm space-y-4">
         <h3 className="font-sans text-xs uppercase tracking-widest text-muted">Nuevo material</h3>
         {error && <p className="font-sans text-xs text-red-600 bg-red-50 px-3 py-2">{error}</p>}
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="sm:col-span-3">
+          <div className="sm:col-span-2">
             <label className={Lbl}>Nombre</label>
             <input
               className={Input}
@@ -135,28 +154,19 @@ export default function MaterialsTab({
             />
           </div>
           <div>
-            <label className={Lbl}>Se cobra por</label>
+            <label className={Lbl}>Se mide en</label>
             <select
               className={Input}
               value={unit}
               onChange={(e) => setUnit(e.target.value as CostUnit)}
             >
-              <option value="metro">Metro</option>
-              <option value="unidad">Unidad</option>
+              <option value="metro">Metros</option>
+              <option value="unidad">Unidades</option>
             </select>
           </div>
-          <div className="sm:col-span-2">
-            <label className={Lbl}>Precio por {unit} (COP)</label>
-            <input
-              type="number"
-              min={0}
-              className={Input}
-              value={unitPrice}
-              onChange={(e) => setUnitPrice(e.target.value)}
-              placeholder={unit === 'metro' ? '18000' : '500'}
-            />
-          </div>
         </div>
+
+        <PriceFields unit={unit} value={price} onChange={setPrice} />
 
         <div className="border-t border-border pt-4 grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div className="sm:col-span-2">
@@ -177,7 +187,7 @@ export default function MaterialsTab({
           </div>
           {wantsLink && (
             <div>
-              <label className={Lbl}>Cantidad ({UNIT_LABEL[unit]})</label>
+              <label className={Lbl}>Cantidad que usa ({UNIT_LABEL[unit]})</label>
               <input
                 type="number"
                 min={0}
@@ -211,7 +221,7 @@ export default function MaterialsTab({
           />
         ))}
       </div>
-    </div>
+    </section>
   );
 }
 
@@ -231,8 +241,10 @@ function MaterialCard({
   onProductsChange: (p: Product[]) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const [editingPrice, setEditingPrice] = useState(false);
-  const [priceInput, setPriceInput] = useState(String(material.unitPrice));
+  const [editing, setEditing] = useState(false);
+  const [price, setPrice] = useState<PurchaseValue>(
+    purchaseFrom(material.unitPrice, material.purchaseTotal, material.purchaseQty)
+  );
   const [linkProductId, setLinkProductId] = useState('');
   const [linkQty, setLinkQty] = useState('');
   const [busy, setBusy] = useState(false);
@@ -253,17 +265,31 @@ function MaterialCard({
   }
 
   async function handleSavePrice() {
-    const price = Number(priceInput);
-    if (Number.isNaN(price) || price < 0 || priceInput === '') return;
+    if (!purchaseValid(price)) return;
+    const newPrice = purchaseUnitPrice(price);
     setBusy(true);
     setMessage('');
     try {
-      await updateMaterial(material.id, { unitPrice: price });
+      const lot = purchaseLotData(price);
+      await updateMaterial(material.id, {
+        unitPrice: newPrice,
+        purchaseTotal: lot.purchaseTotal,
+        purchaseQty: lot.purchaseQty,
+      });
       onMaterialsChange(
-        materials.map((x) => (x.id === material.id ? { ...x, unitPrice: price } : x))
+        materials.map((x) =>
+          x.id === material.id
+            ? {
+                ...x,
+                unitPrice: newPrice,
+                purchaseTotal: lot.purchaseTotal,
+                purchaseQty: lot.purchaseQty,
+              }
+            : x
+        )
       );
 
-      if (linked.length > 0 && price !== material.unitPrice) {
+      if (linked.length > 0 && newPrice !== material.unitPrice) {
         const update = confirm(
           `Cambiaste el precio de "${material.name}". ¿Actualizar también el costo de los ${linked.length} producto(s) enlazados? ` +
             'Los productos ya vendidos conservan el costo con el que se vendieron.'
@@ -274,7 +300,7 @@ function MaterialCard({
               saveCostItems(
                 product,
                 (product.costItems ?? []).map((i) =>
-                  i.materialId === material.id ? { ...i, unitPrice: price } : i
+                  i.materialId === material.id ? { ...i, unitPrice: newPrice } : i
                 )
               )
             )
@@ -283,7 +309,7 @@ function MaterialCard({
           setMessage(`Precio actualizado en ${updated.length} producto(s).`);
         }
       }
-      setEditingPrice(false);
+      setEditing(false);
     } catch {
       setMessage('No se pudo actualizar el precio.');
     } finally {
@@ -351,56 +377,39 @@ function MaterialCard({
             {linked.length === 0
               ? 'Sin productos enlazados'
               : `Enlazado a ${linked.length} producto(s)`}
+            {material.purchaseTotal && material.purchaseQty
+              ? ` · Compra: ${formatQty(material.purchaseQty)} ${unitPlural[material.unit]} por ${formatCOP(material.purchaseTotal)}`
+              : ''}
           </p>
         </div>
 
         <div className="flex items-center gap-4">
-          {editingPrice ? (
-            <div className="flex items-center gap-2">
-              <input
-                type="number"
-                min={0}
-                value={priceInput}
-                onChange={(e) => setPriceInput(e.target.value)}
-                className="w-28 border border-border px-2 py-1.5 font-sans text-sm"
-                autoFocus
-              />
-              <button
-                onClick={handleSavePrice}
-                disabled={busy}
-                className="font-sans text-xs uppercase tracking-widest text-soft-black disabled:opacity-40"
-              >
-                OK
-              </button>
-              <button
-                onClick={() => {
-                  setEditingPrice(false);
-                  setPriceInput(String(material.unitPrice));
-                }}
-                className="font-sans text-xs text-muted hover:text-soft-black"
-              >
-                Cancelar
-              </button>
-            </div>
-          ) : (
-            <button
-              onClick={() => setEditingPrice(true)}
-              title="Editar precio"
-              className="font-sans text-sm text-soft-black hover:underline"
-            >
-              {formatCOP(material.unitPrice)} / {material.unit}
-            </button>
-          )}
-          <button
-            onClick={() => setOpen((o) => !o)}
-            className="font-sans text-xs uppercase tracking-widest text-muted hover:text-soft-black"
-          >
+          <span className="font-sans text-sm text-soft-black">
+            {formatCOP(material.unitPrice)} / {material.unit}
+          </span>
+          <button onClick={() => setEditing((e) => !e)} className={BtnLink}>
+            {editing ? 'Cancelar' : 'Editar precio'}
+          </button>
+          <button onClick={() => setOpen((o) => !o)} className={BtnLink}>
             {open ? 'Cerrar' : 'Productos'}
           </button>
         </div>
       </div>
 
       {message && <p className="px-4 pb-3 font-sans text-xs text-muted">{message}</p>}
+
+      {editing && (
+        <div className="border-t border-border px-4 py-4 space-y-3">
+          <PriceFields unit={material.unit} value={price} onChange={setPrice} />
+          <button
+            onClick={handleSavePrice}
+            disabled={busy || !purchaseValid(price)}
+            className={BtnPrimary}
+          >
+            {busy ? '...' : 'Guardar precio'}
+          </button>
+        </div>
+      )}
 
       {open && (
         <div className="border-t border-border px-4 py-4 space-y-4">
@@ -423,7 +432,7 @@ function MaterialCard({
                     <button
                       onClick={() => handleUnlink(product)}
                       disabled={busy}
-                      className="font-sans text-xs uppercase tracking-widest text-red-500 hover:text-red-700 disabled:opacity-40"
+                      className={BtnDanger}
                     >
                       Quitar
                     </button>
@@ -473,11 +482,7 @@ function MaterialCard({
             </div>
           )}
 
-          <button
-            onClick={handleDelete}
-            disabled={busy}
-            className="font-sans text-xs uppercase tracking-widest text-red-500 hover:text-red-700 disabled:opacity-40"
-          >
+          <button onClick={handleDelete} disabled={busy} className={BtnDanger}>
             Eliminar material
           </button>
         </div>
