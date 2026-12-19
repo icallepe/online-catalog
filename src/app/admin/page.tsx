@@ -14,7 +14,13 @@ import {
 import { getCategories, addCategory, deleteCategory } from '@/features/categories/api';
 import { createSaleAndMarkSold, getSales, updateSale } from '@/features/sales/api';
 import { getExpenses, getMaterials } from '@/features/costs/api';
-import { itemsTotal, type CostItem, type Expense, type Material } from '@/features/costs/types';
+import {
+  itemsTotal,
+  linkedExpensesTotal,
+  type CostItem,
+  type Expense,
+  type Material,
+} from '@/features/costs/types';
 import type { Product } from '@/features/products/types';
 import type { Category } from '@/features/categories/types';
 import type { Sale } from '@/features/sales/types';
@@ -212,6 +218,7 @@ function Dashboard({ user }: { user: User }) {
                 products={products}
                 categories={categories}
                 materials={materials}
+                expenses={expenses}
                 onProductsChange={setProducts}
                 onAdjustStock={handleAdjustStock}
               />
@@ -232,8 +239,10 @@ function Dashboard({ user }: { user: User }) {
             )}
             {tab === 'costs' && (
               <CostsTab
+                products={products}
                 materials={materials}
                 expenses={expenses}
+                onProductsChange={setProducts}
                 onMaterialsChange={setMaterials}
                 onExpensesChange={setExpenses}
               />
@@ -258,12 +267,14 @@ function ProductsTab({
   products,
   categories,
   materials,
+  expenses,
   onProductsChange,
   onAdjustStock,
 }: {
   products: Product[];
   categories: Category[];
   materials: Material[];
+  expenses: Expense[];
   onProductsChange: (p: Product[]) => void;
   onAdjustStock: (productId: string, newStock: number) => Promise<void>;
 }) {
@@ -344,6 +355,7 @@ function ProductsTab({
         product={editing}
         categories={categories}
         materials={materials}
+        expenses={expenses}
         existingSkus={products.map((p) => p.sku).filter(Boolean) as string[]}
         onSave={handleSave}
         onCancel={() => {
@@ -718,6 +730,7 @@ function ProductForm({
   product,
   categories,
   materials,
+  expenses,
   existingSkus,
   onSave,
   onCancel,
@@ -725,6 +738,7 @@ function ProductForm({
   product: Product | null;
   categories: Category[];
   materials: Material[];
+  expenses: Expense[];
   existingSkus: string[];
   onSave: (
     data: Omit<Product, 'id' | 'createdAt' | 'updatedAt'>,
@@ -737,10 +751,13 @@ function ProductForm({
   const [slots, setSlots] = useState<ImageSlot[]>(() =>
     (product?.images ?? []).map((url) => ({ kind: 'existing' as const, url }))
   );
-  const [costItems, setCostItems] = useState<CostItem[]>(product?.costItems ?? []);
-  const [laborCost, setLaborCost] = useState(
-    product?.laborCost !== undefined ? String(product.laborCost) : ''
-  );
+  const [costItems, setCostItems] = useState<CostItem[]>(() => {
+    const items = product?.costItems ?? [];
+    // Compatibilidad: el campo laborCost único pasó a ser una línea de mano de obra.
+    return product?.laborCost && !items.some((i) => i.kind === 'labor')
+      ? [...items, { kind: 'labor', name: 'Mano de obra', qty: 1, unitPrice: product.laborCost }]
+      : items;
+  });
   const [saving, setSaving] = useState(false);
   const [slugEdited, setSlugEdited] = useState(!!product);
   const [skuEdited, setSkuEdited] = useState(!!product);
@@ -821,8 +838,8 @@ function ProductForm({
           badge: form.badge || undefined,
           contactWhatsapp: form.contactWhatsapp || undefined,
           costItems,
-          laborCost: Number(laborCost) || 0,
-          cost: itemsTotal(costItems) + (Number(laborCost) || 0),
+          laborCost: 0,
+          cost: itemsTotal(costItems),
           images: existingUrls,
           thumbnail: existingUrls[0],
           status: asDraft ? 'draft' : form.status,
@@ -1120,9 +1137,8 @@ function ProductForm({
           <ProductCostEditor
             materials={materials}
             items={costItems}
-            laborCost={laborCost}
+            linkedExpenses={product ? expenses.filter((x) => x.productId === product.id) : []}
             onItemsChange={setCostItems}
-            onLaborChange={setLaborCost}
           />
         </section>
 
@@ -1500,9 +1516,17 @@ function SummaryTab({
   ).length;
   const soldCount = products.filter((p) => p.status === 'active' && p.available === false).length;
 
-  const monthCogs = monthSales.reduce((sum, s) => sum + (s.cost ?? 0), 0);
+  // Costo de prendas vendidas = líneas de costo del producto (copiadas a la venta)
+  // + gastos ligados a esos productos (una vez por producto vendido este mes).
+  const soldProductIds = Array.from(new Set(monthSales.map((s) => s.productId)));
+  const linkedCosts = soldProductIds.reduce(
+    (sum, id) => sum + linkedExpensesTotal(id, expenses),
+    0
+  );
+  const monthCogs = monthSales.reduce((sum, s) => sum + (s.cost ?? 0), 0) + linkedCosts;
   const salesWithoutCost = monthSales.filter((s) => s.cost === undefined).length;
-  const monthExpenses = expenses.filter((x) => x.date.startsWith(thisMonth));
+  // Gastos generales = los que no están ligados a un producto.
+  const monthExpenses = expenses.filter((x) => !x.productId && x.date.startsWith(thisMonth));
   const totalExpenses = monthExpenses.reduce((sum, x) => sum + x.amount, 0);
   const profit = totalRevenue - monthCogs - totalExpenses;
   const margin = totalRevenue > 0 ? Math.round((profit / totalRevenue) * 100) : 0;
@@ -1642,7 +1666,11 @@ function SummaryTab({
                       {formatCOP(sale.price)}
                     </td>
                     <td className="px-4 py-3 font-sans text-sm text-muted text-right whitespace-nowrap hidden sm:table-cell">
-                      {sale.cost !== undefined ? formatCOP(sale.price - sale.cost) : '—'}
+                      {sale.cost !== undefined
+                        ? formatCOP(
+                            sale.price - sale.cost - linkedExpensesTotal(sale.productId, expenses)
+                          )
+                        : '—'}
                     </td>
                   </tr>
                 ))}

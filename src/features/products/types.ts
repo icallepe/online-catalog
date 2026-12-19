@@ -24,9 +24,9 @@ export interface Product {
   tipo?: string;
   /** Materiales usados (tela por metro, insumos por unidad). */
   costItems?: CostItem[];
-  /** Mano de obra / taller por prenda. */
+  /** Obsoleto: la mano de obra ahora es una línea en costItems. */
   laborCost?: number;
-  /** Costo total de producción = materiales + mano de obra. */
+  /** Costo de producción = suma de las líneas de costItems (no incluye gastos ligados). */
   cost?: number;
   createdAt?: string;
   updatedAt?: string;

@@ -8,9 +8,13 @@ import {
   deleteMaterial,
   updateMaterial,
 } from '@/features/costs/api';
+import { updateProduct } from '@/features/products/api';
+import type { Product } from '@/features/products/types';
 import {
+  COST_KIND_LABEL,
   EXPENSE_CATEGORIES,
   type CostItem,
+  type CostKind,
   type Expense,
   type ExpenseCategory,
   type Material,
@@ -53,20 +57,30 @@ const unitLabel: Record<MaterialUnit, string> = { metro: 'm', unidad: 'und' };
 ══════════════════════════════════════════════════════════ */
 
 export default function CostsTab({
+  products,
   materials,
   expenses,
+  onProductsChange,
   onMaterialsChange,
   onExpensesChange,
 }: {
+  products: Product[];
   materials: Material[];
   expenses: Expense[];
+  onProductsChange: (p: Product[]) => void;
   onMaterialsChange: (m: Material[]) => void;
   onExpensesChange: (e: Expense[]) => void;
 }) {
   return (
     <div className="space-y-12">
+      <ProductCostsSection
+        products={products}
+        materials={materials}
+        expenses={expenses}
+        onProductsChange={onProductsChange}
+      />
       <MaterialsSection materials={materials} onChange={onMaterialsChange} />
-      <ExpensesSection expenses={expenses} onChange={onExpensesChange} />
+      <ExpensesSection products={products} expenses={expenses} onChange={onExpensesChange} />
     </div>
   );
 }
@@ -255,12 +269,15 @@ function MaterialsSection({
 /* ── Gastos generales ── */
 
 function ExpensesSection({
+  products,
   expenses,
   onChange,
 }: {
+  products: Product[];
   expenses: Expense[];
   onChange: (e: Expense[]) => void;
 }) {
+  const [productId, setProductId] = useState('');
   const [date, setDate] = useState(todayISO());
   const [concept, setConcept] = useState('');
   const [category, setCategory] = useState<ExpenseCategory>('taller');
@@ -274,11 +291,14 @@ function ExpensesSection({
     setSaving(true);
     setError('');
     try {
+      const linkedProduct = products.find((p) => p.id === productId);
       const data = {
         date,
         concept: concept.trim(),
         category,
         amount: Number(amount),
+        productId: linkedProduct?.id,
+        productName: linkedProduct?.name,
         notes: notes.trim() || undefined,
       };
       const id = await addExpense(data);
@@ -302,11 +322,11 @@ function ExpensesSection({
   return (
     <section className="space-y-5">
       <div>
-        <h2 className="font-heading text-2xl text-soft-black mb-1">Gastos generales</h2>
+        <h2 className="font-heading text-2xl text-soft-black mb-1">Gastos</h2>
         <p className="font-sans text-xs text-muted">
-          Lo que no es de una prenda en particular: envíos, publicidad, empaques, taller. La tela y
-          los insumos de cada prenda van en su costo de producción, no aquí, para no contarlos dos
-          veces.
+          Si ligas el gasto a un producto, se suma al costo de esa prenda (cuenta cuando se vende).
+          Sin producto es un gasto general del negocio (publicidad, envíos, etc.). La tela y los
+          insumos van en los costos del producto, no aquí, para no contarlos dos veces.
         </p>
       </div>
 
@@ -314,6 +334,22 @@ function ExpensesSection({
         <h3 className="font-sans text-xs uppercase tracking-widest text-muted">Nuevo gasto</h3>
         {error && <p className="font-sans text-xs text-red-600 bg-red-50 px-3 py-2">{error}</p>}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="sm:col-span-2">
+            <label className={Lbl}>Producto (opcional)</label>
+            <select
+              className={Input}
+              value={productId}
+              onChange={(e) => setProductId(e.target.value)}
+            >
+              <option value="">— Gasto general (sin producto) —</option>
+              {products.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.sku ? `${p.sku} · ` : ''}
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </div>
           <div>
             <label className={Lbl}>Fecha</label>
             <input
@@ -383,6 +419,9 @@ function ExpensesSection({
                   </td>
                   <td className="px-4 py-3 font-sans text-sm text-soft-black">
                     {x.concept}
+                    {x.productName && (
+                      <span className="block text-xs text-muted">Prenda: {x.productName}</span>
+                    )}
                     {x.notes && <span className="block text-xs text-muted">{x.notes}</span>}
                   </td>
                   <td className="px-4 py-3 font-sans text-xs text-muted uppercase">
@@ -410,40 +449,52 @@ function ExpensesSection({
 }
 
 /* ══════════════════════════════════════════════════════════
-   EDITOR DE COSTO POR PRENDA (usado en el formulario de producto)
+   EDITOR DE COSTOS DE UNA PRENDA (varias líneas)
 ══════════════════════════════════════════════════════════ */
 
 export function ProductCostEditor({
   materials,
   items,
-  laborCost,
+  linkedExpenses,
   onItemsChange,
-  onLaborChange,
 }: {
   materials: Material[];
   items: CostItem[];
-  laborCost: string;
+  /** Gastos ligados a este producto (solo lectura; se gestionan en Costos > Gastos). */
+  linkedExpenses: Expense[];
   onItemsChange: (items: CostItem[]) => void;
-  onLaborChange: (v: string) => void;
 }) {
+  const [kind, setKind] = useState<CostKind>('material');
   const [pickId, setPickId] = useState('');
   const [qty, setQty] = useState('');
+  const [concept, setConcept] = useState('');
+  const [amount, setAmount] = useState('');
 
   const picked = materials.find((m) => m.id === pickId);
-  const total = itemsTotal(items) + (Number(laborCost) || 0);
+  const linkedTotal = linkedExpenses.reduce((sum, x) => sum + x.amount, 0);
+  const total = itemsTotal(items) + linkedTotal;
+
+  const canAdd =
+    kind === 'material' ? !!picked && Number(qty) > 0 : !!concept.trim() && Number(amount) > 0;
 
   function addItem() {
-    if (!picked || !Number(qty)) return;
-    const item: CostItem = {
-      materialId: picked.id,
-      name: picked.name,
-      unit: picked.unit,
-      qty: Number(qty),
-      unitPrice: picked.unitPrice,
-    };
+    if (!canAdd) return;
+    const item: CostItem =
+      kind === 'material' && picked
+        ? {
+            kind: 'material',
+            materialId: picked.id,
+            name: picked.name,
+            unit: picked.unit,
+            qty: Number(qty),
+            unitPrice: picked.unitPrice,
+          }
+        : { kind, name: concept.trim(), qty: 1, unitPrice: Number(amount) };
     onItemsChange([...items, item]);
     setPickId('');
     setQty('');
+    setConcept('');
+    setAmount('');
   }
 
   return (
@@ -455,7 +506,9 @@ export function ProductCostEditor({
               <div className="min-w-0">
                 <p className="font-sans text-sm text-soft-black truncate">{it.name}</p>
                 <p className="font-sans text-xs text-muted">
-                  {it.qty} {unitLabel[it.unit]} × {formatCOP(it.unitPrice)}
+                  {COST_KIND_LABEL[it.kind ?? 'material']}
+                  {(it.kind ?? 'material') === 'material' &&
+                    ` · ${it.qty} ${it.unit ? unitLabel[it.unit] : ''} × ${formatCOP(it.unitPrice)}`}
                 </p>
               </div>
               <div className="flex items-center gap-3 shrink-0">
@@ -476,59 +529,219 @@ export function ProductCostEditor({
         </div>
       )}
 
-      <div className="flex flex-col sm:flex-row gap-3 sm:items-end">
-        <div className="flex-1">
-          <label className={Lbl}>Material</label>
-          <select className={Input} value={pickId} onChange={(e) => setPickId(e.target.value)}>
-            <option value="">
-              {materials.length
-                ? 'Seleccionar material...'
-                : 'Crea materiales en la pestaña Costos'}
-            </option>
-            {materials.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.name} — {formatCOP(m.unitPrice)}/{m.unit}
-              </option>
-            ))}
-          </select>
+      {linkedExpenses.length > 0 && (
+        <div className="divide-y divide-border border border-dashed border-border">
+          {linkedExpenses.map((x) => (
+            <div key={x.id} className="flex items-center justify-between gap-3 px-3 py-2">
+              <div className="min-w-0">
+                <p className="font-sans text-sm text-soft-black truncate">{x.concept}</p>
+                <p className="font-sans text-xs text-muted">Gasto ligado · {formatDate(x.date)}</p>
+              </div>
+              <span className="font-sans text-sm text-soft-black shrink-0">
+                {formatCOP(x.amount)}
+              </span>
+            </div>
+          ))}
         </div>
-        <div className="sm:w-36">
-          <label className={Lbl}>Cantidad ({picked ? unitLabel[picked.unit] : '—'})</label>
-          <input
-            type="number"
-            min={0}
-            step="0.01"
-            className={Input}
-            value={qty}
-            onChange={(e) => setQty(e.target.value)}
-            placeholder="1.5"
-          />
-        </div>
-        <button
-          type="button"
-          onClick={addItem}
-          disabled={!picked || !Number(qty)}
-          className={BtnPrimary}
-        >
-          Agregar
-        </button>
-      </div>
+      )}
 
-      <div>
-        <label className={Lbl}>Mano de obra / taller (COP)</label>
-        <input
-          type="number"
-          min={0}
-          className={Input}
-          value={laborCost}
-          onChange={(e) => onLaborChange(e.target.value)}
-          placeholder="25000"
-        />
+      <div className="space-y-3 bg-[#f7f5f2] p-3">
+        <div className="flex gap-2">
+          {(Object.keys(COST_KIND_LABEL) as CostKind[]).map((k) => (
+            <button
+              key={k}
+              type="button"
+              onClick={() => setKind(k)}
+              className={`flex-1 py-2 font-sans text-xs uppercase tracking-widest border transition-colors ${
+                kind === k
+                  ? 'bg-soft-black text-white border-soft-black'
+                  : 'bg-white text-muted border-border hover:border-soft-black'
+              }`}
+            >
+              {COST_KIND_LABEL[k]}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex flex-col sm:flex-row gap-3 sm:items-end">
+          {kind === 'material' ? (
+            <>
+              <div className="flex-1">
+                <label className={Lbl}>Material</label>
+                <select
+                  className={Input}
+                  value={pickId}
+                  onChange={(e) => setPickId(e.target.value)}
+                >
+                  <option value="">
+                    {materials.length
+                      ? 'Seleccionar material...'
+                      : 'Crea materiales en la pestaña Costos'}
+                  </option>
+                  {materials.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name} — {formatCOP(m.unitPrice)}/{m.unit}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="sm:w-36">
+                <label className={Lbl}>Cantidad ({picked ? unitLabel[picked.unit] : '—'})</label>
+                <input
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  className={Input}
+                  value={qty}
+                  onChange={(e) => setQty(e.target.value)}
+                  placeholder="1.5"
+                />
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="flex-1">
+                <label className={Lbl}>Concepto</label>
+                <input
+                  className={Input}
+                  value={concept}
+                  onChange={(e) => setConcept(e.target.value)}
+                  placeholder={kind === 'labor' ? 'Ej: Confección taller' : 'Ej: Bordado, empaque'}
+                />
+              </div>
+              <div className="sm:w-40">
+                <label className={Lbl}>Monto (COP)</label>
+                <input
+                  type="number"
+                  min={0}
+                  className={Input}
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                  placeholder="25000"
+                />
+              </div>
+            </>
+          )}
+          <button type="button" onClick={addItem} disabled={!canAdd} className={BtnPrimary}>
+            Agregar
+          </button>
+        </div>
       </div>
 
       <p className="font-sans text-sm text-soft-black">
         Costo total de la prenda: <strong>{formatCOP(total)}</strong>
       </p>
     </div>
+  );
+}
+
+/* ══════════════════════════════════════════════════════════
+   COSTOS POR PRODUCTO
+══════════════════════════════════════════════════════════ */
+
+function ProductCostsSection({
+  products,
+  materials,
+  expenses,
+  onProductsChange,
+}: {
+  products: Product[];
+  materials: Material[];
+  expenses: Expense[];
+  onProductsChange: (p: Product[]) => void;
+}) {
+  const [productId, setProductId] = useState('');
+  const [items, setItems] = useState<CostItem[]>([]);
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [dirty, setDirty] = useState(false);
+
+  const product = products.find((p) => p.id === productId);
+  const linked = expenses.filter((x) => x.productId === productId);
+  const total = itemsTotal(items) + linked.reduce((sum, x) => sum + x.amount, 0);
+
+  function selectProduct(id: string) {
+    setProductId(id);
+    setItems(products.find((p) => p.id === id)?.costItems ?? []);
+    setDirty(false);
+    setSaved(false);
+  }
+
+  async function handleSave() {
+    if (!product) return;
+    setSaving(true);
+    try {
+      const cost = itemsTotal(items);
+      await updateProduct(product.id, { costItems: items, cost });
+      onProductsChange(
+        products.map((p) => (p.id === product.id ? { ...p, costItems: items, cost } : p))
+      );
+      setDirty(false);
+      setSaved(true);
+      setTimeout(() => setSaved(false), 3000);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <section className="space-y-5">
+      <div>
+        <h2 className="font-heading text-2xl text-soft-black mb-1">Costos por producto</h2>
+        <p className="font-sans text-xs text-muted">
+          Elige una prenda y agrega todas sus líneas de costo: tela, insumos, mano de obra u otros.
+          Los gastos que ligues a esta prenda en la sección Gastos también se suman a su costo.
+        </p>
+      </div>
+
+      <div className="bg-white p-5 shadow-sm space-y-4">
+        <div>
+          <label className={Lbl}>Producto</label>
+          <select
+            className={Input}
+            value={productId}
+            onChange={(e) => selectProduct(e.target.value)}
+          >
+            <option value="">Seleccionar producto...</option>
+            {products.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.sku ? `${p.sku} · ` : ''}
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {product && (
+          <>
+            <ProductCostEditor
+              materials={materials}
+              items={items}
+              linkedExpenses={linked}
+              onItemsChange={(next) => {
+                setItems(next);
+                setDirty(true);
+              }}
+            />
+            {product.price ? (
+              <p className="font-sans text-xs text-muted">
+                Precio de venta {formatCOP(product.price)} · utilidad estimada{' '}
+                <span className="text-soft-black">{formatCOP(product.price - total)}</span> (
+                {Math.round(((product.price - total) / product.price) * 100)}%)
+              </p>
+            ) : null}
+            <div className="flex items-center gap-3">
+              <button onClick={handleSave} disabled={saving || !dirty} className={BtnPrimary}>
+                {saving ? '...' : 'Guardar costos'}
+              </button>
+              {saved && <span className="font-sans text-xs text-green-700">✓ Guardado</span>}
+              {dirty && !saved && (
+                <span className="font-sans text-xs text-amber-700">Cambios sin guardar</span>
+              )}
+            </div>
+          </>
+        )}
+      </div>
+    </section>
   );
 }
