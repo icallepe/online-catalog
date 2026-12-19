@@ -1,3 +1,5 @@
+import type { CostItem } from '@/features/costs/types';
+
 export interface Product {
   id: string;
   name: string;
@@ -20,6 +22,12 @@ export interface Product {
   available?: boolean;
   stock?: number;
   tipo?: string;
+  /** Materiales usados (tela por metro, insumos por unidad). */
+  costItems?: CostItem[];
+  /** Mano de obra / taller por prenda. */
+  laborCost?: number;
+  /** Costo total de producción = materiales + mano de obra. */
+  cost?: number;
   createdAt?: string;
   updatedAt?: string;
 }

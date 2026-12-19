@@ -20,6 +20,16 @@ service cloud.firestore {
       allow read, write: if request.auth != null;
     }
 
+    // Materiales (catálogo de telas e insumos): solo admin autenticado
+    match /materials/{materialId} {
+      allow read, write: if request.auth != null;
+    }
+
+    // Gastos generales: solo admin autenticado
+    match /expenses/{expenseId} {
+      allow read, write: if request.auth != null;
+    }
+
     // Todo lo demás: acceso denegado
     match /{document=**} {
       allow read: if false;

@@ -4,6 +4,8 @@ export interface Sale {
   productName: string;
   productSku?: string;
   price: number;
+  /** Costo de producción de la prenda al momento de la venta. */
+  cost?: number;
   channel: 'whatsapp' | 'presencial';
   paymentMethod: 'transferencia' | 'efectivo';
   paymentStatus: 'pagado' | 'pendiente';

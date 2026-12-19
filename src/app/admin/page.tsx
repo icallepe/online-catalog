@@ -13,11 +13,14 @@ import {
 } from '@/features/products/api';
 import { getCategories, addCategory, deleteCategory } from '@/features/categories/api';
 import { createSaleAndMarkSold, getSales, updateSale } from '@/features/sales/api';
+import { getExpenses, getMaterials } from '@/features/costs/api';
+import { itemsTotal, type CostItem, type Expense, type Material } from '@/features/costs/types';
 import type { Product } from '@/features/products/types';
 import type { Category } from '@/features/categories/types';
 import type { Sale } from '@/features/sales/types';
+import CostsTab, { ProductCostEditor } from './CostsTab';
 
-type Tab = 'products' | 'new-sale' | 'summary' | 'categories';
+type Tab = 'products' | 'new-sale' | 'summary' | 'costs' | 'categories';
 
 /* ══════════════════════════════════════════════════════════
    TOP LEVEL
@@ -117,13 +120,23 @@ function Dashboard({ user }: { user: User }) {
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [sales, setSales] = useState<Sale[]>([]);
+  const [materials, setMaterials] = useState<Material[]>([]);
+  const [expenses, setExpenses] = useState<Expense[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    Promise.all([getAllProductsForAdmin(), getCategories(), getSales()]).then(([p, c, s]) => {
+    Promise.all([
+      getAllProductsForAdmin(),
+      getCategories(),
+      getSales(),
+      getMaterials().catch(() => [] as Material[]),
+      getExpenses().catch(() => [] as Expense[]),
+    ]).then(([p, c, s, m, x]) => {
       setProducts(p);
       setCategories(c);
       setSales(s);
+      setMaterials(m);
+      setExpenses(x);
       setLoading(false);
     });
   }, []);
@@ -154,6 +167,7 @@ function Dashboard({ user }: { user: User }) {
     { key: 'products', label: 'Inventario' },
     { key: 'new-sale', label: 'Registrar venta' },
     { key: 'summary', label: 'Resumen' },
+    { key: 'costs', label: 'Costos' },
     { key: 'categories', label: 'Productos' },
   ];
 
@@ -197,6 +211,7 @@ function Dashboard({ user }: { user: User }) {
               <ProductsTab
                 products={products}
                 categories={categories}
+                materials={materials}
                 onProductsChange={setProducts}
                 onAdjustStock={handleAdjustStock}
               />
@@ -208,7 +223,20 @@ function Dashboard({ user }: { user: User }) {
               />
             )}
             {tab === 'summary' && (
-              <SummaryTab sales={sales} products={products} onMarkPaid={handleMarkPaid} />
+              <SummaryTab
+                sales={sales}
+                products={products}
+                expenses={expenses}
+                onMarkPaid={handleMarkPaid}
+              />
+            )}
+            {tab === 'costs' && (
+              <CostsTab
+                materials={materials}
+                expenses={expenses}
+                onMaterialsChange={setMaterials}
+                onExpensesChange={setExpenses}
+              />
             )}
             {tab === 'categories' && (
               <CategoriesTab categories={categories} onCategoriesChange={setCategories} />
@@ -229,11 +257,13 @@ type ProductsView = 'list' | 'form';
 function ProductsTab({
   products,
   categories,
+  materials,
   onProductsChange,
   onAdjustStock,
 }: {
   products: Product[];
   categories: Category[];
+  materials: Material[];
   onProductsChange: (p: Product[]) => void;
   onAdjustStock: (productId: string, newStock: number) => Promise<void>;
 }) {
@@ -313,6 +343,7 @@ function ProductsTab({
       <ProductForm
         product={editing}
         categories={categories}
+        materials={materials}
         existingSkus={products.map((p) => p.sku).filter(Boolean) as string[]}
         onSave={handleSave}
         onCancel={() => {
@@ -686,12 +717,14 @@ function generateSku(name: string, existingSkus: string[]): string {
 function ProductForm({
   product,
   categories,
+  materials,
   existingSkus,
   onSave,
   onCancel,
 }: {
   product: Product | null;
   categories: Category[];
+  materials: Material[];
   existingSkus: string[];
   onSave: (
     data: Omit<Product, 'id' | 'createdAt' | 'updatedAt'>,
@@ -703,6 +736,10 @@ function ProductForm({
   const [form, setForm] = useState<FormState>(product ? toFormState(product) : DEFAULT_FORM);
   const [slots, setSlots] = useState<ImageSlot[]>(() =>
     (product?.images ?? []).map((url) => ({ kind: 'existing' as const, url }))
+  );
+  const [costItems, setCostItems] = useState<CostItem[]>(product?.costItems ?? []);
+  const [laborCost, setLaborCost] = useState(
+    product?.laborCost !== undefined ? String(product.laborCost) : ''
   );
   const [saving, setSaving] = useState(false);
   const [slugEdited, setSlugEdited] = useState(!!product);
@@ -783,6 +820,9 @@ function ProductForm({
           cuidado: cleanCuidado.length ? cleanCuidado : undefined,
           badge: form.badge || undefined,
           contactWhatsapp: form.contactWhatsapp || undefined,
+          costItems,
+          laborCost: Number(laborCost) || 0,
+          cost: itemsTotal(costItems) + (Number(laborCost) || 0),
           images: existingUrls,
           thumbnail: existingUrls[0],
           status: asDraft ? 'draft' : form.status,
@@ -1072,6 +1112,20 @@ function ProductForm({
           </div>
         </section>
 
+        {/* Costo de producción */}
+        <section className="bg-white p-6 shadow-sm space-y-4">
+          <h3 className="font-sans text-xs uppercase tracking-widest text-muted border-b border-border pb-3">
+            Costo de producción (solo admin)
+          </h3>
+          <ProductCostEditor
+            materials={materials}
+            items={costItems}
+            laborCost={laborCost}
+            onItemsChange={setCostItems}
+            onLaborChange={setLaborCost}
+          />
+        </section>
+
         {/* Imágenes */}
         <section className="bg-white p-6 shadow-sm space-y-4">
           <h3 className="font-sans text-xs uppercase tracking-widest text-muted border-b border-border pb-3">
@@ -1253,6 +1307,7 @@ function NewSaleTab({
         productName: selected.name,
         productSku: selected.sku,
         price: Number(price),
+        cost: selected.cost,
         channel,
         paymentMethod,
         paymentStatus,
@@ -1425,10 +1480,12 @@ function NewSaleTab({
 function SummaryTab({
   sales,
   products,
+  expenses,
   onMarkPaid,
 }: {
   sales: Sale[];
   products: Product[];
+  expenses: Expense[];
   onMarkPaid: (sale: Sale, paymentDate: string) => Promise<void>;
 }) {
   const now = new Date();
@@ -1443,11 +1500,25 @@ function SummaryTab({
   ).length;
   const soldCount = products.filter((p) => p.status === 'active' && p.available === false).length;
 
+  const monthCogs = monthSales.reduce((sum, s) => sum + (s.cost ?? 0), 0);
+  const salesWithoutCost = monthSales.filter((s) => s.cost === undefined).length;
+  const monthExpenses = expenses.filter((x) => x.date.startsWith(thisMonth));
+  const totalExpenses = monthExpenses.reduce((sum, x) => sum + x.amount, 0);
+  const profit = totalRevenue - monthCogs - totalExpenses;
+  const margin = totalRevenue > 0 ? Math.round((profit / totalRevenue) * 100) : 0;
+
   const stats = [
     { label: 'Ventas este mes', value: monthSales.length },
     { label: 'Ingresos este mes', value: formatCOP(totalRevenue) },
     { label: 'Por cobrar', value: formatCOP(pendingRevenue) },
     { label: 'Disponibles', value: availableCount },
+  ];
+
+  const costStats = [
+    { label: 'Costo de prendas vendidas', value: formatCOP(monthCogs) },
+    { label: 'Gastos generales', value: formatCOP(totalExpenses) },
+    { label: 'Utilidad del mes', value: formatCOP(profit) },
+    { label: 'Margen', value: `${margin}%` },
   ];
 
   const pending = sales.filter((s) => s.paymentStatus === 'pendiente');
@@ -1463,6 +1534,31 @@ function SummaryTab({
             <p className="font-heading text-3xl text-soft-black">{s.value}</p>
           </div>
         ))}
+      </div>
+
+      <div>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          {costStats.map((s) => (
+            <div key={s.label} className="bg-white p-5 shadow-sm">
+              <p className="font-sans text-xs uppercase tracking-widest text-muted mb-2">
+                {s.label}
+              </p>
+              <p
+                className={`font-heading text-2xl ${
+                  s.label === 'Utilidad del mes' && profit < 0 ? 'text-red-600' : 'text-soft-black'
+                }`}
+              >
+                {s.value}
+              </p>
+            </div>
+          ))}
+        </div>
+        {salesWithoutCost > 0 && (
+          <p className="font-sans text-xs text-muted mt-2">
+            {salesWithoutCost} venta(s) de este mes no tienen costo registrado (el producto no tenía
+            costo al venderse), así que la utilidad se ve más alta de lo real.
+          </p>
+        )}
       </div>
 
       {/* Pagos pendientes */}
@@ -1506,6 +1602,9 @@ function SummaryTab({
                   <th className="px-4 py-3 text-right font-sans text-xs uppercase tracking-widest text-muted">
                     Precio
                   </th>
+                  <th className="px-4 py-3 text-right font-sans text-xs uppercase tracking-widest text-muted hidden sm:table-cell">
+                    Utilidad
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -1541,6 +1640,9 @@ function SummaryTab({
                     </td>
                     <td className="px-4 py-3 font-sans text-sm text-soft-black text-right whitespace-nowrap">
                       {formatCOP(sale.price)}
+                    </td>
+                    <td className="px-4 py-3 font-sans text-sm text-muted text-right whitespace-nowrap hidden sm:table-cell">
+                      {sale.cost !== undefined ? formatCOP(sale.price - sale.cost) : '—'}
                     </td>
                   </tr>
                 ))}
