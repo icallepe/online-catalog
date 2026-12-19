@@ -234,7 +234,12 @@ function Dashboard({ user }: { user: User }) {
               />
             )}
             {tab === 'summary' && (
-              <SummaryTab sales={sales} products={products} onMarkPaid={handleMarkPaid} />
+              <SummaryTab
+                sales={sales}
+                products={products}
+                fixedCosts={fixedCosts}
+                onMarkPaid={handleMarkPaid}
+              />
             )}
             {tab === 'costs' && (
               <CostsTab
@@ -1532,10 +1537,12 @@ function NewSaleTab({
 function SummaryTab({
   sales,
   products,
+  fixedCosts,
   onMarkPaid,
 }: {
   sales: Sale[];
   products: Product[];
+  fixedCosts: FixedCost[];
   onMarkPaid: (sale: Sale, paymentDate: string) => Promise<void>;
 }) {
   const now = new Date();
@@ -1550,9 +1557,18 @@ function SummaryTab({
   ).length;
   const soldCount = products.filter((p) => p.status === 'active' && p.available === false).length;
 
-  // Costo de prendas vendidas = costo del producto copiado a cada venta.
-  const monthCogs = monthSales.reduce((sum, x) => sum + (x.cost ?? 0), 0);
-  const salesWithoutCost = monthSales.filter((x) => x.cost === undefined).length;
+  // Costo de una venta: el que se guardó al venderla. Si no tiene (se vendió antes de cargar
+  // costos), se estima con el costo actual del producto.
+  function saleCost(x: Sale): { cost: number; estimated: boolean } | null {
+    if (x.cost !== undefined) return { cost: x.cost, estimated: false };
+    const product = products.find((p) => p.id === x.productId);
+    const current = product ? productTotalCost(product, fixedCosts) : 0;
+    return current > 0 ? { cost: current, estimated: true } : null;
+  }
+  const monthCosts = monthSales.map(saleCost);
+  const monthCogs = monthCosts.reduce((sum, c) => sum + (c?.cost ?? 0), 0);
+  const salesWithoutCost = monthCosts.filter((c) => c === null).length;
+  const estimatedSales = monthCosts.filter((c) => c?.estimated).length;
   const profit = totalRevenue - monthCogs;
   const margin = totalRevenue > 0 ? Math.round((profit / totalRevenue) * 100) : 0;
 
@@ -1601,10 +1617,16 @@ function SummaryTab({
             </div>
           ))}
         </div>
+        {estimatedSales > 0 && (
+          <p className="font-sans text-xs text-muted mt-2">
+            {estimatedSales} venta(s) se vendieron antes de tener costos: su costo se estima con el
+            costo actual del producto.
+          </p>
+        )}
         {salesWithoutCost > 0 && (
           <p className="font-sans text-xs text-muted mt-2">
-            {salesWithoutCost} venta(s) de este mes no tienen costo registrado (el producto no tenía
-            costo al venderse), así que la utilidad se ve más alta de lo real.
+            {salesWithoutCost} venta(s) de este mes no tienen costo (el producto aún no tiene costos
+            cargados), así que la utilidad se ve más alta de lo real.
           </p>
         )}
       </div>
@@ -1690,7 +1712,17 @@ function SummaryTab({
                       {formatCOP(sale.price)}
                     </td>
                     <td className="px-4 py-3 font-sans text-sm text-muted text-right whitespace-nowrap hidden sm:table-cell">
-                      {sale.cost !== undefined ? formatCOP(sale.price - sale.cost) : '—'}
+                      {(() => {
+                        const c = saleCost(sale);
+                        return c ? (
+                          <>
+                            {formatCOP(sale.price - c.cost)}
+                            {c.estimated && <span className="block text-xs">estimado</span>}
+                          </>
+                        ) : (
+                          '—'
+                        );
+                      })()}
                     </td>
                   </tr>
                 ))}
