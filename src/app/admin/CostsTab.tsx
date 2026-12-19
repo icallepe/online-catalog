@@ -78,6 +78,7 @@ export default function CostsTab({
         materials={materials}
         expenses={expenses}
         onProductsChange={onProductsChange}
+        onExpensesChange={onExpensesChange}
       />
       <MaterialsSection materials={materials} onChange={onMaterialsChange} />
       <ExpensesSection products={products} expenses={expenses} onChange={onExpensesChange} />
@@ -456,12 +457,14 @@ export function ProductCostEditor({
   materials,
   items,
   linkedExpenses,
+  onDeleteLinkedExpense,
   onItemsChange,
 }: {
   materials: Material[];
   items: CostItem[];
   /** Gastos ligados a este producto (solo lectura; se gestionan en Costos > Gastos). */
   linkedExpenses: Expense[];
+  onDeleteLinkedExpense?: (x: Expense) => void;
   onItemsChange: (items: CostItem[]) => void;
 }) {
   const [kind, setKind] = useState<CostKind>('material');
@@ -537,9 +540,19 @@ export function ProductCostEditor({
                 <p className="font-sans text-sm text-soft-black truncate">{x.concept}</p>
                 <p className="font-sans text-xs text-muted">Gasto ligado · {formatDate(x.date)}</p>
               </div>
-              <span className="font-sans text-sm text-soft-black shrink-0">
-                {formatCOP(x.amount)}
-              </span>
+              <div className="flex items-center gap-3 shrink-0">
+                <span className="font-sans text-sm text-soft-black">{formatCOP(x.amount)}</span>
+                {onDeleteLinkedExpense && (
+                  <button
+                    type="button"
+                    onClick={() => onDeleteLinkedExpense(x)}
+                    className="font-sans text-xs text-red-500 hover:text-red-700"
+                    aria-label="Eliminar gasto"
+                  >
+                    ✕
+                  </button>
+                )}
+              </div>
             </div>
           ))}
         </div>
@@ -644,12 +657,19 @@ function ProductCostsSection({
   materials,
   expenses,
   onProductsChange,
+  onExpensesChange,
 }: {
   products: Product[];
   materials: Material[];
   expenses: Expense[];
   onProductsChange: (p: Product[]) => void;
+  onExpensesChange: (e: Expense[]) => void;
 }) {
+  const [expConcept, setExpConcept] = useState('');
+  const [expAmount, setExpAmount] = useState('');
+  const [expDate, setExpDate] = useState(todayISO());
+  const [expCategory, setExpCategory] = useState<ExpenseCategory>('taller');
+  const [addingExpense, setAddingExpense] = useState(false);
   const [productId, setProductId] = useState('');
   const [items, setItems] = useState<CostItem[]>([]);
   const [saving, setSaving] = useState(false);
@@ -665,6 +685,33 @@ function ProductCostsSection({
     setItems(products.find((p) => p.id === id)?.costItems ?? []);
     setDirty(false);
     setSaved(false);
+  }
+
+  async function handleAddExpense() {
+    if (!product || !expConcept.trim() || !Number(expAmount)) return;
+    setAddingExpense(true);
+    try {
+      const data = {
+        date: expDate,
+        concept: expConcept.trim(),
+        category: expCategory,
+        amount: Number(expAmount),
+        productId: product.id,
+        productName: product.name,
+      };
+      const id = await addExpense(data);
+      onExpensesChange([{ id, ...data }, ...expenses].sort((a, b) => b.date.localeCompare(a.date)));
+      setExpConcept('');
+      setExpAmount('');
+    } finally {
+      setAddingExpense(false);
+    }
+  }
+
+  async function handleDeleteExpense(x: Expense) {
+    if (!confirm(`¿Eliminar el gasto "${x.concept}"?`)) return;
+    await deleteExpense(x.id);
+    onExpensesChange(expenses.filter((e) => e.id !== x.id));
   }
 
   async function handleSave() {
@@ -718,11 +765,61 @@ function ProductCostsSection({
               materials={materials}
               items={items}
               linkedExpenses={linked}
+              onDeleteLinkedExpense={handleDeleteExpense}
               onItemsChange={(next) => {
                 setItems(next);
                 setDirty(true);
               }}
             />
+
+            <div className="space-y-3 border border-border p-3">
+              <p className="font-sans text-xs uppercase tracking-widest text-muted">
+                Agregar gasto a esta prenda
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                <input
+                  className={`${Input} sm:col-span-2`}
+                  value={expConcept}
+                  onChange={(e) => setExpConcept(e.target.value)}
+                  placeholder="Concepto (ej: Confección taller)"
+                />
+                <input
+                  type="number"
+                  min={0}
+                  className={Input}
+                  value={expAmount}
+                  onChange={(e) => setExpAmount(e.target.value)}
+                  placeholder="Monto COP"
+                />
+                <input
+                  type="date"
+                  className={Input}
+                  value={expDate}
+                  onChange={(e) => setExpDate(e.target.value)}
+                />
+              </div>
+              <div className="flex flex-col sm:flex-row gap-3">
+                <select
+                  className={`${Input} sm:w-56`}
+                  value={expCategory}
+                  onChange={(e) => setExpCategory(e.target.value as ExpenseCategory)}
+                >
+                  {EXPENSE_CATEGORIES.map((c) => (
+                    <option key={c.value} value={c.value}>
+                      {c.label}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={handleAddExpense}
+                  disabled={addingExpense || !expConcept.trim() || !Number(expAmount)}
+                  className={BtnPrimary}
+                >
+                  {addingExpense ? '...' : 'Agregar gasto'}
+                </button>
+              </div>
+            </div>
             {product.price ? (
               <p className="font-sans text-xs text-muted">
                 Precio de venta {formatCOP(product.price)} · utilidad estimada{' '}
