@@ -484,9 +484,7 @@ function ProductCostsSection({
 }) {
   const [productId, setProductId] = useState('');
   const [items, setItems] = useState<CostItem[]>([]);
-  const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
-  const [dirty, setDirty] = useState(false);
+  const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
 
   const product = products.find((p) => p.id === productId);
   const total = itemsTotal(items);
@@ -494,24 +492,25 @@ function ProductCostsSection({
   function selectProduct(id: string) {
     setProductId(id);
     setItems(products.find((p) => p.id === id)?.costItems ?? []);
-    setDirty(false);
-    setSaved(false);
+    setStatus('idle');
   }
 
-  async function handleSave() {
+  // Cada cambio (agregar o quitar una línea) se guarda de inmediato en el producto.
+  async function handleItemsChange(next: CostItem[]) {
     if (!product) return;
-    setSaving(true);
+    const previous = items;
+    setItems(next);
+    setStatus('saving');
     try {
-      const cost = itemsTotal(items);
-      await updateProduct(product.id, { costItems: items, cost });
+      const cost = itemsTotal(next);
+      await updateProduct(product.id, { costItems: next, cost });
       onProductsChange(
-        products.map((p) => (p.id === product.id ? { ...p, costItems: items, cost } : p))
+        products.map((p) => (p.id === product.id ? { ...p, costItems: next, cost } : p))
       );
-      setDirty(false);
-      setSaved(true);
-      setTimeout(() => setSaved(false), 3000);
-    } finally {
-      setSaving(false);
+      setStatus('saved');
+    } catch {
+      setItems(previous);
+      setStatus('error');
     }
   }
 
@@ -521,6 +520,7 @@ function ProductCostsSection({
         <h2 className="font-heading text-2xl text-soft-black mb-1">Costos por producto</h2>
         <p className="font-sans text-xs text-muted">
           Elige una prenda y agrega todas sus líneas de costo: tela, insumos, mano de obra u otros.
+          Se guarda solo en cada cambio.
         </p>
       </div>
 
@@ -547,10 +547,7 @@ function ProductCostsSection({
             <ProductCostEditor
               materials={materials}
               items={items}
-              onItemsChange={(next) => {
-                setItems(next);
-                setDirty(true);
-              }}
+              onItemsChange={handleItemsChange}
             />
 
             {product.price ? (
@@ -560,15 +557,15 @@ function ProductCostsSection({
                 {Math.round(((product.price - total) / product.price) * 100)}%)
               </p>
             ) : null}
-            <div className="flex items-center gap-3">
-              <button onClick={handleSave} disabled={saving || !dirty} className={BtnPrimary}>
-                {saving ? '...' : 'Guardar costos'}
-              </button>
-              {saved && <span className="font-sans text-xs text-green-700">✓ Guardado</span>}
-              {dirty && !saved && (
-                <span className="font-sans text-xs text-amber-700">Cambios sin guardar</span>
+            <p className="font-sans text-xs h-4">
+              {status === 'saving' && <span className="text-muted">Guardando...</span>}
+              {status === 'saved' && (
+                <span className="text-green-700">✓ Guardado en el producto</span>
               )}
-            </div>
+              {status === 'error' && (
+                <span className="text-red-600">No se pudo guardar. Intenta de nuevo.</span>
+              )}
+            </p>
           </>
         )}
       </div>
