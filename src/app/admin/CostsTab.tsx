@@ -1,16 +1,22 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { addFixedCost, deleteFixedCost, updateFixedCost } from '@/features/costs/api';
+import type { Category } from '@/features/categories/types';
 import { updateProduct } from '@/features/products/api';
 import type { Product } from '@/features/products/types';
 import {
   UNIT_LABEL,
+  fixedCostsFor,
   groupCosts,
   itemsTotal,
   knownCostNames,
   lineTotal,
+  productTotalCost,
   type CostItem,
   type CostUnit,
+  type FixedCost,
+  type Material,
 } from '@/features/costs/types';
 
 const Input =
@@ -39,10 +45,18 @@ function formatQty(n: number) {
 
 export default function CostsTab({
   products,
+  materials,
+  categories,
+  fixedCosts,
   onProductsChange,
+  onFixedCostsChange,
 }: {
   products: Product[];
+  materials: Material[];
+  categories: Category[];
+  fixedCosts: FixedCost[];
   onProductsChange: (p: Product[]) => void;
+  onFixedCostsChange: (f: FixedCost[]) => void;
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selected = products.find((p) => p.id === selectedId);
@@ -52,29 +66,45 @@ export default function CostsTab({
       <ProductCostsView
         product={selected}
         products={products}
+        materials={materials}
+        fixedCosts={fixedCosts}
         onProductsChange={onProductsChange}
         onBack={() => setSelectedId(null)}
       />
     );
   }
 
-  return <CostsOverview products={products} onSelect={(id) => setSelectedId(id)} />;
+  return (
+    <CostsOverview
+      products={products}
+      categories={categories}
+      fixedCosts={fixedCosts}
+      onFixedCostsChange={onFixedCostsChange}
+      onSelect={(id) => setSelectedId(id)}
+    />
+  );
 }
 
 /* ── Lista de productos + totales ── */
 
 function CostsOverview({
   products,
+  categories,
+  fixedCosts,
+  onFixedCostsChange,
   onSelect,
 }: {
   products: Product[];
+  categories: Category[];
+  fixedCosts: FixedCost[];
+  onFixedCostsChange: (f: FixedCost[]) => void;
   onSelect: (id: string) => void;
 }) {
   const [search, setSearch] = useState('');
-  const groups = useMemo(() => groupCosts(products), [products]);
+  const groups = useMemo(() => groupCosts(products, fixedCosts), [products, fixedCosts]);
 
-  const withCost = products.filter((p) => (p.cost ?? 0) > 0);
-  const totalCost = withCost.reduce((sum, p) => sum + (p.cost ?? 0), 0);
+  const withCost = products.filter((p) => (p.costItems?.length ?? 0) > 0);
+  const totalCost = products.reduce((sum, p) => sum + productTotalCost(p, fixedCosts), 0);
   const q = search.trim().toLowerCase();
   const shown = products.filter(
     (p) => !q || p.name.toLowerCase().includes(q) || (p.sku ?? '').toLowerCase().includes(q)
@@ -82,12 +112,20 @@ function CostsOverview({
 
   return (
     <div className="space-y-10">
+      <FixedCostsSection
+        categories={categories}
+        fixedCosts={fixedCosts}
+        onChange={onFixedCostsChange}
+      />
+
       <section className="space-y-4">
         <div>
           <h2 className="font-heading text-2xl text-soft-black mb-1">Costos por producto</h2>
           <p className="font-sans text-xs text-muted">
-            Abre un producto y anota lo que costó ese producto. {withCost.length} de{' '}
-            {products.length} productos ya tienen costo · total {formatCOP(totalCost)}.
+            Abre un producto y anota sus costos variables (lo que cambia de una prenda a otra, como
+            la tela). Los costos constantes ya se suman solos. {withCost.length} de{' '}
+            {products.length} productos tienen costos variables · costo total de todos{' '}
+            {formatCOP(totalCost)}.
           </p>
         </div>
 
@@ -111,7 +149,8 @@ function CostsOverview({
             </thead>
             <tbody className="divide-y divide-border">
               {shown.map((p) => {
-                const cost = p.cost ?? 0;
+                const cost = productTotalCost(p, fixedCosts);
+                const hasVariable = (p.costItems?.length ?? 0) > 0;
                 return (
                   <tr key={p.id} className="hover:bg-[#f7f5f2]/40 transition-colors">
                     <td className="px-4 py-3">
@@ -123,6 +162,11 @@ function CostsOverview({
                     </td>
                     <td className="px-4 py-3 text-right font-sans text-sm text-soft-black">
                       {cost > 0 ? formatCOP(cost) : <span className="text-muted">Sin costo</span>}
+                      {cost > 0 && !hasVariable && (
+                        <span className="block font-sans text-xs text-amber-700">
+                          Solo constantes
+                        </span>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-right font-sans text-sm text-soft-black">
                       {cost > 0 && p.price ? formatCOP(p.price - cost) : '—'}
@@ -132,7 +176,7 @@ function CostsOverview({
                         onClick={() => onSelect(p.id)}
                         className="font-sans text-xs uppercase tracking-widest text-soft-black hover:underline"
                       >
-                        {cost > 0 ? 'Editar costos' : 'Agregar costos'}
+                        {hasVariable ? 'Editar costos' : 'Agregar costos'}
                       </button>
                     </td>
                   </tr>
@@ -155,7 +199,8 @@ function CostsOverview({
           <h2 className="font-heading text-2xl text-soft-black mb-1">Totales por concepto</h2>
           <p className="font-sans text-xs text-muted">
             El sistema junta lo que tenga el mismo nombre en todos los productos (sin importar
-            mayúsculas ni tildes) y lo suma. Por eso conviene escribir igual cada tela o material.
+            mayúsculas ni tildes) y lo suma. Los costos constantes se multiplican por el número de
+            prendas a las que aplican.
           </p>
         </div>
 
@@ -184,7 +229,14 @@ function CostsOverview({
                   ][];
                   return (
                     <tr key={g.key}>
-                      <td className="px-4 py-3 font-sans text-sm text-soft-black">{g.name}</td>
+                      <td className="px-4 py-3 font-sans text-sm text-soft-black">
+                        {g.name}
+                        {g.constant && (
+                          <span className="ml-2 font-sans text-xs uppercase tracking-widest text-muted">
+                            Constante
+                          </span>
+                        )}
+                      </td>
                       <td className="px-4 py-3 text-center font-sans text-sm text-muted">
                         {g.products}
                       </td>
@@ -227,16 +279,212 @@ function CostsOverview({
   );
 }
 
+/* ── Costos constantes: mismo monto por cada prenda ── */
+
+function FixedCostsSection({
+  categories,
+  fixedCosts,
+  onChange,
+}: {
+  categories: Category[];
+  fixedCosts: FixedCost[];
+  onChange: (f: FixedCost[]) => void;
+}) {
+  const [name, setName] = useState('');
+  const [amount, setAmount] = useState('');
+  const [categoryId, setCategoryId] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editAmount, setEditAmount] = useState('');
+
+  const total = fixedCosts.reduce((sum, f) => sum + (f.categoryId ? 0 : f.amount), 0);
+  const categoryName = (id?: string) =>
+    id ? (categories.find((c) => c.id === id)?.name ?? id) : 'Todas las prendas';
+
+  async function handleAdd(e: React.FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    setError('');
+    try {
+      const data = {
+        name: name.trim(),
+        amount: Number(amount),
+        categoryId: categoryId || undefined,
+      };
+      const id = await addFixedCost(data);
+      onChange([...fixedCosts, { id, ...data }].sort((a, b) => a.name.localeCompare(b.name)));
+      setName('');
+      setAmount('');
+    } catch {
+      setError('No se pudo guardar. Intenta de nuevo.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleSaveAmount(f: FixedCost) {
+    const value = Number(editAmount);
+    if (Number.isNaN(value) || value < 0 || editAmount === '') return;
+    await updateFixedCost(f.id, { amount: value });
+    onChange(fixedCosts.map((x) => (x.id === f.id ? { ...x, amount: value } : x)));
+    setEditingId(null);
+  }
+
+  async function handleDelete(f: FixedCost) {
+    if (!confirm(`¿Eliminar el costo constante "${f.name}"? Dejará de sumarse a las prendas.`))
+      return;
+    await deleteFixedCost(f.id);
+    onChange(fixedCosts.filter((x) => x.id !== f.id));
+  }
+
+  return (
+    <section className="space-y-4">
+      <div>
+        <h2 className="font-heading text-2xl text-soft-black mb-1">Costos constantes</h2>
+        <p className="font-sans text-xs text-muted">
+          Lo que cuesta lo mismo en cada prenda: mano de obra, bolsa de empaque, tirilla, marquilla.
+          Los creas una sola vez y se suman solos al costo de cada producto. Si cambia el monto, se
+          actualiza en todas las prendas. Los costos variables (como la tela) los anotas dentro de
+          cada producto.
+        </p>
+      </div>
+
+      <div className="bg-white shadow-sm divide-y divide-border">
+        {fixedCosts.length === 0 && (
+          <p className="font-sans text-sm text-muted px-4 py-5">
+            Aún no hay costos constantes. Agrega el primero abajo.
+          </p>
+        )}
+        {fixedCosts.map((f) => (
+          <div key={f.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+            <div className="min-w-0">
+              <p className="font-sans text-sm text-soft-black">{f.name}</p>
+              <p className="font-sans text-xs text-muted">{categoryName(f.categoryId)}</p>
+            </div>
+            <div className="flex items-center gap-4">
+              {editingId === f.id ? (
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    min={0}
+                    value={editAmount}
+                    onChange={(e) => setEditAmount(e.target.value)}
+                    className="w-28 border border-border px-2 py-1.5 font-sans text-sm"
+                    autoFocus
+                  />
+                  <button
+                    onClick={() => handleSaveAmount(f)}
+                    className="font-sans text-xs uppercase tracking-widest text-soft-black"
+                  >
+                    OK
+                  </button>
+                  <button
+                    onClick={() => setEditingId(null)}
+                    className="font-sans text-xs text-muted hover:text-soft-black"
+                  >
+                    Cancelar
+                  </button>
+                </div>
+              ) : (
+                <button
+                  onClick={() => {
+                    setEditingId(f.id);
+                    setEditAmount(String(f.amount));
+                  }}
+                  title="Editar monto"
+                  className="font-sans text-sm text-soft-black hover:underline"
+                >
+                  {formatCOP(f.amount)} por prenda
+                </button>
+              )}
+              <button
+                onClick={() => handleDelete(f)}
+                className="font-sans text-xs uppercase tracking-widest text-red-500 hover:text-red-700"
+              >
+                Eliminar
+              </button>
+            </div>
+          </div>
+        ))}
+        {fixedCosts.length > 0 && (
+          <div className="flex items-center justify-between px-4 py-3 bg-[#f7f5f2]">
+            <p className="font-sans text-xs uppercase tracking-widest text-muted">
+              Constantes que aplican a todas las prendas
+            </p>
+            <p className="font-sans text-sm text-soft-black">{formatCOP(total)} por prenda</p>
+          </div>
+        )}
+      </div>
+
+      <form onSubmit={handleAdd} className="bg-white p-5 shadow-sm space-y-4">
+        <h3 className="font-sans text-xs uppercase tracking-widest text-muted">
+          Nuevo costo constante
+        </h3>
+        {error && <p className="font-sans text-xs text-red-600 bg-red-50 px-3 py-2">{error}</p>}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div>
+            <label className={Lbl}>Nombre</label>
+            <input
+              className={Input}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Ej: Mano de obra"
+            />
+          </div>
+          <div>
+            <label className={Lbl}>Monto por prenda (COP)</label>
+            <input
+              type="number"
+              min={0}
+              className={Input}
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              placeholder="25000"
+            />
+          </div>
+          <div>
+            <label className={Lbl}>Aplica a</label>
+            <select
+              className={Input}
+              value={categoryId}
+              onChange={(e) => setCategoryId(e.target.value)}
+            >
+              <option value="">Todas las prendas</option>
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  Solo {c.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+        <button
+          type="submit"
+          disabled={saving || !name.trim() || amount === '' || Number(amount) < 0}
+          className={BtnPrimary}
+        >
+          {saving ? '...' : 'Agregar costo constante'}
+        </button>
+      </form>
+    </section>
+  );
+}
+
 /* ── Costos de un producto (se guarda solo) ── */
 
 function ProductCostsView({
   product,
   products,
+  materials,
+  fixedCosts,
   onProductsChange,
   onBack,
 }: {
   product: Product;
   products: Product[];
+  materials: Material[];
+  fixedCosts: FixedCost[];
   onProductsChange: (p: Product[]) => void;
   onBack: () => void;
 }) {
@@ -245,7 +493,8 @@ function ProductCostsView({
   const [copyFrom, setCopyFrom] = useState('');
 
   const suggestions = useMemo(() => knownCostNames(products), [products]);
-  const total = itemsTotal(items);
+  const fixedItems = fixedCostsFor(product, fixedCosts);
+  const total = productTotalCost({ ...product, costItems: items }, fixedCosts);
   const others = products.filter((p) => p.id !== product.id && (p.costItems?.length ?? 0) > 0);
 
   // Cada cambio (agregar o quitar una línea) se guarda de inmediato en el producto.
@@ -292,6 +541,8 @@ function ProductCostsView({
         <ProductCostEditor
           items={items}
           suggestions={suggestions}
+          materials={materials}
+          fixedItems={fixedItems}
           onItemsChange={handleItemsChange}
         />
 
@@ -324,7 +575,7 @@ function ProductCostsView({
             <option value="">Seleccionar producto...</option>
             {others.map((p) => (
               <option key={p.id} value={p.id}>
-                {p.name} — {formatCOP(p.cost ?? 0)}
+                {p.name} — {formatCOP(itemsTotal(p.costItems))}
               </option>
             ))}
           </select>
@@ -353,9 +604,15 @@ function Figure({ label, value }: { label: string; value: string }) {
 export function ProductCostEditor({
   items,
   suggestions,
+  materials = [],
+  fixedItems = [],
   onItemsChange,
 }: {
   items: CostItem[];
+  /** Costos constantes que ya aplican a este producto (solo lectura). */
+  fixedItems?: FixedCost[];
+  /** Materiales guardados que se pueden elegir (con su precio por metro o unidad). */
+  materials?: Material[];
   /** Nombres ya usados en otros productos, para que coincidan al sumarlos. */
   suggestions: string[];
   onItemsChange: (items: CostItem[]) => void;
@@ -364,6 +621,26 @@ export function ProductCostEditor({
   const [qty, setQty] = useState('');
   const [unit, setUnit] = useState<CostUnit>('metro');
   const [amount, setAmount] = useState('');
+
+  const [matId, setMatId] = useState('');
+  const [matQty, setMatQty] = useState('');
+  const mat = materials.find((m) => m.id === matId);
+
+  function addMaterialLine() {
+    if (!mat || !(Number(matQty) > 0)) return;
+    onItemsChange([
+      ...items,
+      {
+        name: mat.name,
+        unit: mat.unit,
+        qty: Number(matQty),
+        unitPrice: mat.unitPrice,
+        materialId: mat.id,
+      },
+    ]);
+    setMatId('');
+    setMatQty('');
+  }
 
   const canAdd = !!name.trim() && Number(amount) > 0;
 
@@ -416,6 +693,44 @@ export function ProductCostEditor({
         <p className="font-sans text-sm text-muted">
           Aún no hay costos en este producto. Agrega el primero abajo.
         </p>
+      )}
+
+      {materials.length > 0 && (
+        <div className="space-y-3 bg-[#f7f5f2] p-3">
+          <div className="grid grid-cols-1 sm:grid-cols-[1fr_8rem_auto] gap-3 sm:items-end">
+            <div>
+              <label className={Lbl}>Elegir de mis materiales</label>
+              <select className={Input} value={matId} onChange={(e) => setMatId(e.target.value)}>
+                <option value="">Seleccionar material...</option>
+                {materials.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name} — {formatCOP(m.unitPrice)}/{UNIT_LABEL[m.unit]}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className={Lbl}>Cantidad ({mat ? UNIT_LABEL[mat.unit] : '—'})</label>
+              <input
+                type="number"
+                min={0}
+                step="0.01"
+                className={Input}
+                value={matQty}
+                onChange={(e) => setMatQty(e.target.value)}
+                placeholder="1.5"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={addMaterialLine}
+              disabled={!mat || !(Number(matQty) > 0)}
+              className={BtnPrimary}
+            >
+              Agregar
+            </button>
+          </div>
+        </div>
       )}
 
       <div className="space-y-3 bg-[#f7f5f2] p-3">
@@ -477,8 +792,36 @@ export function ProductCostEditor({
         </button>
       </div>
 
+      {fixedItems.length > 0 && (
+        <div className="border border-dashed border-border">
+          <p className="px-3 pt-2 font-sans text-xs uppercase tracking-widest text-muted">
+            Costos constantes (se suman solos)
+          </p>
+          <div className="divide-y divide-border">
+            {fixedItems.map((f) => (
+              <div key={f.id} className="flex items-center justify-between gap-3 px-3 py-2">
+                <p className="font-sans text-sm text-soft-black truncate">{f.name}</p>
+                <span className="font-sans text-sm text-soft-black shrink-0">
+                  {formatCOP(f.amount)}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       <p className="font-sans text-sm text-soft-black">
-        Costo total del producto: <strong>{formatCOP(itemsTotal(items))}</strong>
+        Costo total del producto:{' '}
+        <strong>
+          {formatCOP(itemsTotal(items) + fixedItems.reduce((sum, f) => sum + f.amount, 0))}
+        </strong>
+        {fixedItems.length > 0 && (
+          <span className="text-muted">
+            {' '}
+            (variables {formatCOP(itemsTotal(items))} + constantes{' '}
+            {formatCOP(fixedItems.reduce((sum, f) => sum + f.amount, 0))})
+          </span>
+        )}
       </p>
     </div>
   );

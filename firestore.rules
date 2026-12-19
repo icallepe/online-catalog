@@ -25,6 +25,11 @@ service cloud.firestore {
       allow read, write: if request.auth != null;
     }
 
+    // Costos constantes (mano de obra, empaque, etc.): solo admin autenticado
+    match /fixedCosts/{fixedCostId} {
+      allow read, write: if request.auth != null;
+    }
+
     // Gastos generales: solo admin autenticado
     match /expenses/{expenseId} {
       allow read, write: if request.auth != null;

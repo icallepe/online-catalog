@@ -13,13 +13,23 @@ import {
 } from '@/features/products/api';
 import { getCategories, addCategory, deleteCategory } from '@/features/categories/api';
 import { createSaleAndMarkSold, getSales, updateSale } from '@/features/sales/api';
-import { itemsTotal, knownCostNames, type CostItem } from '@/features/costs/types';
+import { getFixedCosts, getMaterials } from '@/features/costs/api';
+import {
+  fixedCostsFor,
+  itemsTotal,
+  knownCostNames,
+  productTotalCost,
+  type CostItem,
+  type FixedCost,
+  type Material,
+} from '@/features/costs/types';
 import type { Product } from '@/features/products/types';
 import type { Category } from '@/features/categories/types';
 import type { Sale } from '@/features/sales/types';
 import CostsTab, { ProductCostEditor } from './CostsTab';
+import MaterialsTab from './MaterialsTab';
 
-type Tab = 'products' | 'new-sale' | 'summary' | 'costs' | 'categories';
+type Tab = 'products' | 'new-sale' | 'summary' | 'costs' | 'materials' | 'categories';
 
 /* ══════════════════════════════════════════════════════════
    TOP LEVEL
@@ -119,13 +129,23 @@ function Dashboard({ user }: { user: User }) {
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [sales, setSales] = useState<Sale[]>([]);
+  const [materials, setMaterials] = useState<Material[]>([]);
+  const [fixedCosts, setFixedCosts] = useState<FixedCost[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    Promise.all([getAllProductsForAdmin(), getCategories(), getSales()]).then(([p, c, s]) => {
+    Promise.all([
+      getAllProductsForAdmin(),
+      getCategories(),
+      getSales(),
+      getMaterials().catch(() => [] as Material[]),
+      getFixedCosts().catch(() => [] as FixedCost[]),
+    ]).then(([p, c, s, m, f]) => {
       setProducts(p);
       setCategories(c);
       setSales(s);
+      setMaterials(m);
+      setFixedCosts(f);
       setLoading(false);
     });
   }, []);
@@ -157,6 +177,7 @@ function Dashboard({ user }: { user: User }) {
     { key: 'new-sale', label: 'Registrar venta' },
     { key: 'summary', label: 'Resumen' },
     { key: 'costs', label: 'Costos' },
+    { key: 'materials', label: 'Materiales' },
     { key: 'categories', label: 'Productos' },
   ];
 
@@ -200,6 +221,8 @@ function Dashboard({ user }: { user: User }) {
               <ProductsTab
                 products={products}
                 categories={categories}
+                materials={materials}
+                fixedCosts={fixedCosts}
                 onProductsChange={setProducts}
                 onAdjustStock={handleAdjustStock}
               />
@@ -207,13 +230,31 @@ function Dashboard({ user }: { user: User }) {
             {tab === 'new-sale' && (
               <NewSaleTab
                 products={products.filter((p) => p.status === 'active')}
+                fixedCosts={fixedCosts}
                 onSubmit={handleNewSale}
               />
             )}
             {tab === 'summary' && (
               <SummaryTab sales={sales} products={products} onMarkPaid={handleMarkPaid} />
             )}
-            {tab === 'costs' && <CostsTab products={products} onProductsChange={setProducts} />}
+            {tab === 'costs' && (
+              <CostsTab
+                products={products}
+                materials={materials}
+                categories={categories}
+                fixedCosts={fixedCosts}
+                onProductsChange={setProducts}
+                onFixedCostsChange={setFixedCosts}
+              />
+            )}
+            {tab === 'materials' && (
+              <MaterialsTab
+                products={products}
+                materials={materials}
+                onMaterialsChange={setMaterials}
+                onProductsChange={setProducts}
+              />
+            )}
             {tab === 'categories' && (
               <CategoriesTab categories={categories} onCategoriesChange={setCategories} />
             )}
@@ -233,11 +274,15 @@ type ProductsView = 'list' | 'form';
 function ProductsTab({
   products,
   categories,
+  materials,
+  fixedCosts,
   onProductsChange,
   onAdjustStock,
 }: {
   products: Product[];
   categories: Category[];
+  materials: Material[];
+  fixedCosts: FixedCost[];
   onProductsChange: (p: Product[]) => void;
   onAdjustStock: (productId: string, newStock: number) => Promise<void>;
 }) {
@@ -318,6 +363,8 @@ function ProductsTab({
         product={editing}
         categories={categories}
         costNames={knownCostNames(products)}
+        materials={materials}
+        fixedCosts={fixedCosts}
         existingSkus={products.map((p) => p.sku).filter(Boolean) as string[]}
         onSave={handleSave}
         onCancel={() => {
@@ -377,6 +424,7 @@ function ProductsTab({
               <ProductRow
                 key={product.id}
                 product={product}
+                totalCost={productTotalCost(product, fixedCosts)}
                 deleting={deleting === product.id}
                 onEdit={() => openEdit(product)}
                 onDelete={() => handleDelete(product)}
@@ -400,6 +448,7 @@ function ProductsTab({
 
 function ProductRow({
   product,
+  totalCost,
   deleting,
   onEdit,
   onDelete,
@@ -407,6 +456,7 @@ function ProductRow({
   onAdjustStock,
 }: {
   product: Product;
+  totalCost: number;
   deleting: boolean;
   onEdit: () => void;
   onDelete: () => void;
@@ -436,12 +486,12 @@ function ProductRow({
         {product.price ? formatCOP(product.price) : '—'}
       </td>
       <td className="px-4 py-3 text-right font-sans text-sm text-soft-black">
-        {product.cost ? (
+        {totalCost > 0 ? (
           <>
-            {formatCOP(product.cost)}
+            {formatCOP(totalCost)}
             {product.price ? (
               <span className="block font-sans text-xs text-muted">
-                Utilidad {formatCOP(product.price - product.cost)}
+                Utilidad {formatCOP(product.price - totalCost)}
               </span>
             ) : null}
           </>
@@ -709,6 +759,8 @@ function ProductForm({
   product,
   categories,
   costNames,
+  materials,
+  fixedCosts,
   existingSkus,
   onSave,
   onCancel,
@@ -716,6 +768,8 @@ function ProductForm({
   product: Product | null;
   categories: Category[];
   costNames: string[];
+  materials: Material[];
+  fixedCosts: FixedCost[];
   existingSkus: string[];
   onSave: (
     data: Omit<Product, 'id' | 'createdAt' | 'updatedAt'>,
@@ -1114,6 +1168,8 @@ function ProductForm({
           <ProductCostEditor
             items={costItems}
             suggestions={costNames}
+            materials={materials}
+            fixedItems={fixedCostsFor({ categoryId: form.categoryId }, fixedCosts)}
             onItemsChange={setCostItems}
           />
         </section>
@@ -1263,9 +1319,11 @@ function Label({ children }: { children: React.ReactNode }) {
 
 function NewSaleTab({
   products,
+  fixedCosts,
   onSubmit,
 }: {
   products: Product[];
+  fixedCosts: FixedCost[];
   onSubmit: (sale: Omit<Sale, 'id' | 'createdAt'>) => Promise<void>;
 }) {
   const available = products.filter((p) => p.available !== false);
@@ -1299,7 +1357,7 @@ function NewSaleTab({
         productName: selected.name,
         productSku: selected.sku,
         price: Number(price),
-        cost: selected.cost,
+        cost: productTotalCost(selected, fixedCosts) || undefined,
         channel,
         paymentMethod,
         paymentStatus,
