@@ -13,14 +13,8 @@ import {
 } from '@/features/products/api';
 import { getCategories, addCategory, deleteCategory } from '@/features/categories/api';
 import { createSaleAndMarkSold, getSales, updateSale } from '@/features/sales/api';
-import { getExpenses, getMaterials } from '@/features/costs/api';
-import {
-  itemsTotal,
-  linkedExpensesTotal,
-  type CostItem,
-  type Expense,
-  type Material,
-} from '@/features/costs/types';
+import { getMaterials } from '@/features/costs/api';
+import { itemsTotal, type CostItem, type Material } from '@/features/costs/types';
 import type { Product } from '@/features/products/types';
 import type { Category } from '@/features/categories/types';
 import type { Sale } from '@/features/sales/types';
@@ -127,7 +121,6 @@ function Dashboard({ user }: { user: User }) {
   const [categories, setCategories] = useState<Category[]>([]);
   const [sales, setSales] = useState<Sale[]>([]);
   const [materials, setMaterials] = useState<Material[]>([]);
-  const [expenses, setExpenses] = useState<Expense[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -136,13 +129,11 @@ function Dashboard({ user }: { user: User }) {
       getCategories(),
       getSales(),
       getMaterials().catch(() => [] as Material[]),
-      getExpenses().catch(() => [] as Expense[]),
-    ]).then(([p, c, s, m, x]) => {
+    ]).then(([p, c, s, m]) => {
       setProducts(p);
       setCategories(c);
       setSales(s);
       setMaterials(m);
-      setExpenses(x);
       setLoading(false);
     });
   }, []);
@@ -218,7 +209,6 @@ function Dashboard({ user }: { user: User }) {
                 products={products}
                 categories={categories}
                 materials={materials}
-                expenses={expenses}
                 onProductsChange={setProducts}
                 onAdjustStock={handleAdjustStock}
               />
@@ -230,21 +220,14 @@ function Dashboard({ user }: { user: User }) {
               />
             )}
             {tab === 'summary' && (
-              <SummaryTab
-                sales={sales}
-                products={products}
-                expenses={expenses}
-                onMarkPaid={handleMarkPaid}
-              />
+              <SummaryTab sales={sales} products={products} onMarkPaid={handleMarkPaid} />
             )}
             {tab === 'costs' && (
               <CostsTab
                 products={products}
                 materials={materials}
-                expenses={expenses}
                 onProductsChange={setProducts}
                 onMaterialsChange={setMaterials}
-                onExpensesChange={setExpenses}
               />
             )}
             {tab === 'categories' && (
@@ -267,14 +250,12 @@ function ProductsTab({
   products,
   categories,
   materials,
-  expenses,
   onProductsChange,
   onAdjustStock,
 }: {
   products: Product[];
   categories: Category[];
   materials: Material[];
-  expenses: Expense[];
   onProductsChange: (p: Product[]) => void;
   onAdjustStock: (productId: string, newStock: number) => Promise<void>;
 }) {
@@ -355,7 +336,6 @@ function ProductsTab({
         product={editing}
         categories={categories}
         materials={materials}
-        expenses={expenses}
         existingSkus={products.map((p) => p.sku).filter(Boolean) as string[]}
         onSave={handleSave}
         onCancel={() => {
@@ -730,7 +710,6 @@ function ProductForm({
   product,
   categories,
   materials,
-  expenses,
   existingSkus,
   onSave,
   onCancel,
@@ -738,7 +717,6 @@ function ProductForm({
   product: Product | null;
   categories: Category[];
   materials: Material[];
-  expenses: Expense[];
   existingSkus: string[];
   onSave: (
     data: Omit<Product, 'id' | 'createdAt' | 'updatedAt'>,
@@ -1134,12 +1112,7 @@ function ProductForm({
           <h3 className="font-sans text-xs uppercase tracking-widest text-muted border-b border-border pb-3">
             Costo de producción (solo admin)
           </h3>
-          <ProductCostEditor
-            materials={materials}
-            items={costItems}
-            linkedExpenses={product ? expenses.filter((x) => x.productId === product.id) : []}
-            onItemsChange={setCostItems}
-          />
+          <ProductCostEditor materials={materials} items={costItems} onItemsChange={setCostItems} />
         </section>
 
         {/* Imágenes */}
@@ -1496,12 +1469,10 @@ function NewSaleTab({
 function SummaryTab({
   sales,
   products,
-  expenses,
   onMarkPaid,
 }: {
   sales: Sale[];
   products: Product[];
-  expenses: Expense[];
   onMarkPaid: (sale: Sale, paymentDate: string) => Promise<void>;
 }) {
   const now = new Date();
@@ -1516,19 +1487,10 @@ function SummaryTab({
   ).length;
   const soldCount = products.filter((p) => p.status === 'active' && p.available === false).length;
 
-  // Costo de prendas vendidas = líneas de costo del producto (copiadas a la venta)
-  // + gastos ligados a esos productos (una vez por producto vendido este mes).
-  const soldProductIds = Array.from(new Set(monthSales.map((s) => s.productId)));
-  const linkedCosts = soldProductIds.reduce(
-    (sum, id) => sum + linkedExpensesTotal(id, expenses),
-    0
-  );
-  const monthCogs = monthSales.reduce((sum, s) => sum + (s.cost ?? 0), 0) + linkedCosts;
-  const salesWithoutCost = monthSales.filter((s) => s.cost === undefined).length;
-  // Gastos generales = los que no están ligados a un producto.
-  const monthExpenses = expenses.filter((x) => !x.productId && x.date.startsWith(thisMonth));
-  const totalExpenses = monthExpenses.reduce((sum, x) => sum + x.amount, 0);
-  const profit = totalRevenue - monthCogs - totalExpenses;
+  // Costo de prendas vendidas = costo del producto copiado a cada venta.
+  const monthCogs = monthSales.reduce((sum, x) => sum + (x.cost ?? 0), 0);
+  const salesWithoutCost = monthSales.filter((x) => x.cost === undefined).length;
+  const profit = totalRevenue - monthCogs;
   const margin = totalRevenue > 0 ? Math.round((profit / totalRevenue) * 100) : 0;
 
   const stats = [
@@ -1540,7 +1502,6 @@ function SummaryTab({
 
   const costStats = [
     { label: 'Costo de prendas vendidas', value: formatCOP(monthCogs) },
-    { label: 'Gastos generales', value: formatCOP(totalExpenses) },
     { label: 'Utilidad del mes', value: formatCOP(profit) },
     { label: 'Margen', value: `${margin}%` },
   ];
@@ -1561,7 +1522,7 @@ function SummaryTab({
       </div>
 
       <div>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
           {costStats.map((s) => (
             <div key={s.label} className="bg-white p-5 shadow-sm">
               <p className="font-sans text-xs uppercase tracking-widest text-muted mb-2">
@@ -1666,11 +1627,7 @@ function SummaryTab({
                       {formatCOP(sale.price)}
                     </td>
                     <td className="px-4 py-3 font-sans text-sm text-muted text-right whitespace-nowrap hidden sm:table-cell">
-                      {sale.cost !== undefined
-                        ? formatCOP(
-                            sale.price - sale.cost - linkedExpensesTotal(sale.productId, expenses)
-                          )
-                        : '—'}
+                      {sale.cost !== undefined ? formatCOP(sale.price - sale.cost) : '—'}
                     </td>
                   </tr>
                 ))}

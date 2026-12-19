@@ -26,7 +26,7 @@ export interface Product {
   costItems?: CostItem[];
   /** Obsoleto: la mano de obra ahora es una línea en costItems. */
   laborCost?: number;
-  /** Costo de producción = suma de las líneas de costItems (no incluye gastos ligados). */
+  /** Costo de producción = suma de las líneas de costItems. */
   cost?: number;
   createdAt?: string;
   updatedAt?: string;

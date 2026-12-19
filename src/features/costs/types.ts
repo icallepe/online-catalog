@@ -34,37 +34,6 @@ export const COST_KIND_LABEL: Record<CostKind, string> = {
   other: 'Otro',
 };
 
-export type ExpenseCategory = 'taller' | 'envio' | 'publicidad' | 'empaque' | 'otro';
-
-/**
- * Gasto. Con `productId` cuenta como costo de esa prenda (se suma cuando se vende);
- * sin `productId` es un gasto general del negocio.
- */
-export interface Expense {
-  id: string;
-  date: string;
-  concept: string;
-  category: ExpenseCategory;
-  amount: number;
-  productId?: string;
-  productName?: string;
-  notes?: string;
-  createdAt?: string;
-}
-
-export const EXPENSE_CATEGORIES: { value: ExpenseCategory; label: string }[] = [
-  { value: 'taller', label: 'Taller / maquila' },
-  { value: 'envio', label: 'Envíos' },
-  { value: 'publicidad', label: 'Publicidad' },
-  { value: 'empaque', label: 'Empaque' },
-  { value: 'otro', label: 'Otro' },
-];
-
 export function itemsTotal(items: CostItem[] | undefined): number {
   return (items ?? []).reduce((sum, i) => sum + i.qty * i.unitPrice, 0);
-}
-
-/** Total de gastos ligados a un producto. */
-export function linkedExpensesTotal(productId: string, expenses: Expense[]): number {
-  return expenses.filter((x) => x.productId === productId).reduce((sum, x) => sum + x.amount, 0);
 }

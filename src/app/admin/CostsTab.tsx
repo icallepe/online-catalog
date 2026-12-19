@@ -1,22 +1,13 @@
 'use client';
 
 import { useState } from 'react';
-import {
-  addExpense,
-  addMaterial,
-  deleteExpense,
-  deleteMaterial,
-  updateMaterial,
-} from '@/features/costs/api';
+import { addMaterial, deleteMaterial, updateMaterial } from '@/features/costs/api';
 import { updateProduct } from '@/features/products/api';
 import type { Product } from '@/features/products/types';
 import {
   COST_KIND_LABEL,
-  EXPENSE_CATEGORIES,
   type CostItem,
   type CostKind,
-  type Expense,
-  type ExpenseCategory,
   type Material,
   type MaterialCategory,
   type MaterialUnit,
@@ -38,18 +29,6 @@ export function formatCOP(amount: number) {
   }).format(amount);
 }
 
-function formatDate(iso: string) {
-  return new Date(iso + 'T12:00:00').toLocaleDateString('es-CO', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  });
-}
-
-function todayISO() {
-  return new Date().toISOString().split('T')[0];
-}
-
 const unitLabel: Record<MaterialUnit, string> = { metro: 'm', unidad: 'und' };
 
 /* ══════════════════════════════════════════════════════════
@@ -59,29 +38,27 @@ const unitLabel: Record<MaterialUnit, string> = { metro: 'm', unidad: 'und' };
 export default function CostsTab({
   products,
   materials,
-  expenses,
   onProductsChange,
   onMaterialsChange,
-  onExpensesChange,
 }: {
   products: Product[];
   materials: Material[];
-  expenses: Expense[];
   onProductsChange: (p: Product[]) => void;
   onMaterialsChange: (m: Material[]) => void;
-  onExpensesChange: (e: Expense[]) => void;
 }) {
   return (
     <div className="space-y-12">
       <ProductCostsSection
         products={products}
         materials={materials}
-        expenses={expenses}
         onProductsChange={onProductsChange}
-        onExpensesChange={onExpensesChange}
       />
-      <MaterialsSection materials={materials} onChange={onMaterialsChange} />
-      <ExpensesSection products={products} expenses={expenses} onChange={onExpensesChange} />
+      <MaterialsSection
+        products={products}
+        materials={materials}
+        onChange={onMaterialsChange}
+        onProductsChange={onProductsChange}
+      />
     </div>
   );
 }
@@ -89,12 +66,18 @@ export default function CostsTab({
 /* ── Materiales ── */
 
 function MaterialsSection({
+  products,
   materials,
   onChange,
+  onProductsChange,
 }: {
+  products: Product[];
   materials: Material[];
   onChange: (m: Material[]) => void;
+  onProductsChange: (p: Product[]) => void;
 }) {
+  const [linkProductId, setLinkProductId] = useState('');
+  const [linkQty, setLinkQty] = useState('');
   const [name, setName] = useState('');
   const [category, setCategory] = useState<MaterialCategory>('tela');
   const [unit, setUnit] = useState<MaterialUnit>('metro');
@@ -117,8 +100,27 @@ function MaterialsSection({
       const data = { name: name.trim(), category, unit, unitPrice: Number(unitPrice) };
       const id = await addMaterial(data);
       onChange([...materials, { id, ...data }].sort((a, b) => a.name.localeCompare(b.name)));
+
+      // Si se eligió un producto, el material entra como línea de costo de esa prenda.
+      const target = products.find((p) => p.id === linkProductId);
+      if (target && Number(linkQty) > 0) {
+        const item: CostItem = {
+          kind: 'material',
+          materialId: id,
+          name: data.name,
+          unit: data.unit,
+          qty: Number(linkQty),
+          unitPrice: data.unitPrice,
+        };
+        const costItems = [...(target.costItems ?? []), item];
+        const cost = itemsTotal(costItems);
+        await updateProduct(target.id, { costItems, cost });
+        onProductsChange(products.map((p) => (p.id === target.id ? { ...p, costItems, cost } : p)));
+      }
+
       setName('');
       setUnitPrice('');
+      setLinkQty('');
     } catch {
       setError('No se pudo guardar el material. Intenta de nuevo.');
     } finally {
@@ -258,91 +260,14 @@ function MaterialsSection({
               placeholder={unit === 'metro' ? '18000' : '500'}
             />
           </div>
-        </div>
-        <button type="submit" disabled={saving || !name.trim()} className={BtnPrimary}>
-          {saving ? '...' : 'Agregar material'}
-        </button>
-      </form>
-    </section>
-  );
-}
-
-/* ── Gastos generales ── */
-
-function ExpensesSection({
-  products,
-  expenses,
-  onChange,
-}: {
-  products: Product[];
-  expenses: Expense[];
-  onChange: (e: Expense[]) => void;
-}) {
-  const [productId, setProductId] = useState('');
-  const [date, setDate] = useState(todayISO());
-  const [concept, setConcept] = useState('');
-  const [category, setCategory] = useState<ExpenseCategory>('taller');
-  const [amount, setAmount] = useState('');
-  const [notes, setNotes] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
-
-  async function handleAdd(e: React.FormEvent) {
-    e.preventDefault();
-    setSaving(true);
-    setError('');
-    try {
-      const linkedProduct = products.find((p) => p.id === productId);
-      const data = {
-        date,
-        concept: concept.trim(),
-        category,
-        amount: Number(amount),
-        productId: linkedProduct?.id,
-        productName: linkedProduct?.name,
-        notes: notes.trim() || undefined,
-      };
-      const id = await addExpense(data);
-      onChange([{ id, ...data }, ...expenses].sort((a, b) => b.date.localeCompare(a.date)));
-      setConcept('');
-      setAmount('');
-      setNotes('');
-    } catch {
-      setError('No se pudo guardar el gasto. Intenta de nuevo.');
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  async function handleDelete(x: Expense) {
-    if (!confirm(`¿Eliminar el gasto "${x.concept}"?`)) return;
-    await deleteExpense(x.id);
-    onChange(expenses.filter((e) => e.id !== x.id));
-  }
-
-  return (
-    <section className="space-y-5">
-      <div>
-        <h2 className="font-heading text-2xl text-soft-black mb-1">Gastos</h2>
-        <p className="font-sans text-xs text-muted">
-          Si ligas el gasto a un producto, se suma al costo de esa prenda (cuenta cuando se vende).
-          Sin producto es un gasto general del negocio (publicidad, envíos, etc.). La tela y los
-          insumos van en los costos del producto, no aquí, para no contarlos dos veces.
-        </p>
-      </div>
-
-      <form onSubmit={handleAdd} className="bg-white p-5 shadow-sm space-y-4">
-        <h3 className="font-sans text-xs uppercase tracking-widest text-muted">Nuevo gasto</h3>
-        {error && <p className="font-sans text-xs text-red-600 bg-red-50 px-3 py-2">{error}</p>}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="sm:col-span-2">
-            <label className={Lbl}>Producto (opcional)</label>
+          <div>
+            <label className={Lbl}>Ligar a un producto (opcional)</label>
             <select
               className={Input}
-              value={productId}
-              onChange={(e) => setProductId(e.target.value)}
+              value={linkProductId}
+              onChange={(e) => setLinkProductId(e.target.value)}
             >
-              <option value="">— Gasto general (sin producto) —</option>
+              <option value="">— Solo crear el material —</option>
               {products.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.sku ? `${p.sku} · ` : ''}
@@ -351,100 +276,28 @@ function ExpensesSection({
               ))}
             </select>
           </div>
-          <div>
-            <label className={Lbl}>Fecha</label>
-            <input
-              type="date"
-              className={Input}
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-              required
-            />
-          </div>
-          <div>
-            <label className={Lbl}>Categoría</label>
-            <select
-              className={Input}
-              value={category}
-              onChange={(e) => setCategory(e.target.value as ExpenseCategory)}
-            >
-              {EXPENSE_CATEGORIES.map((c) => (
-                <option key={c.value} value={c.value}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className={Lbl}>Concepto</label>
-            <input
-              className={Input}
-              value={concept}
-              onChange={(e) => setConcept(e.target.value)}
-              required
-              placeholder="Ej: Envío Servientrega"
-            />
-          </div>
-          <div>
-            <label className={Lbl}>Monto (COP)</label>
-            <input
-              type="number"
-              min={0}
-              className={Input}
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              required
-              placeholder="12000"
-            />
-          </div>
-          <div className="sm:col-span-2">
-            <label className={Lbl}>Notas (opcional)</label>
-            <input className={Input} value={notes} onChange={(e) => setNotes(e.target.value)} />
-          </div>
+          {linkProductId && (
+            <div>
+              <label className={Lbl}>
+                Cantidad que usa la prenda ({unit === 'metro' ? 'm' : 'und'})
+              </label>
+              <input
+                type="number"
+                min={0}
+                step="0.01"
+                className={Input}
+                value={linkQty}
+                onChange={(e) => setLinkQty(e.target.value)}
+                required
+                placeholder="1.5"
+              />
+            </div>
+          )}
         </div>
-        <button type="submit" disabled={saving || !concept.trim()} className={BtnPrimary}>
-          {saving ? '...' : 'Agregar gasto'}
+        <button type="submit" disabled={saving || !name.trim()} className={BtnPrimary}>
+          {saving ? '...' : linkProductId ? 'Agregar y ligar a la prenda' : 'Agregar material'}
         </button>
       </form>
-
-      <div className="bg-white shadow-sm overflow-x-auto">
-        {expenses.length === 0 ? (
-          <p className="font-sans text-sm text-muted px-4 py-6">Aún no hay gastos registrados.</p>
-        ) : (
-          <table className="w-full min-w-[520px]">
-            <tbody className="divide-y divide-border">
-              {expenses.slice(0, 100).map((x) => (
-                <tr key={x.id}>
-                  <td className="px-4 py-3 font-sans text-sm text-muted whitespace-nowrap">
-                    {formatDate(x.date)}
-                  </td>
-                  <td className="px-4 py-3 font-sans text-sm text-soft-black">
-                    {x.concept}
-                    {x.productName && (
-                      <span className="block text-xs text-muted">Prenda: {x.productName}</span>
-                    )}
-                    {x.notes && <span className="block text-xs text-muted">{x.notes}</span>}
-                  </td>
-                  <td className="px-4 py-3 font-sans text-xs text-muted uppercase">
-                    {EXPENSE_CATEGORIES.find((c) => c.value === x.category)?.label}
-                  </td>
-                  <td className="px-4 py-3 font-sans text-sm text-soft-black text-right whitespace-nowrap">
-                    {formatCOP(x.amount)}
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    <button
-                      onClick={() => handleDelete(x)}
-                      className="font-sans text-xs uppercase tracking-widest text-red-500 hover:text-red-700"
-                    >
-                      Eliminar
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
     </section>
   );
 }
@@ -456,15 +309,10 @@ function ExpensesSection({
 export function ProductCostEditor({
   materials,
   items,
-  linkedExpenses,
-  onDeleteLinkedExpense,
   onItemsChange,
 }: {
   materials: Material[];
   items: CostItem[];
-  /** Gastos ligados a este producto (solo lectura; se gestionan en Costos > Gastos). */
-  linkedExpenses: Expense[];
-  onDeleteLinkedExpense?: (x: Expense) => void;
   onItemsChange: (items: CostItem[]) => void;
 }) {
   const [kind, setKind] = useState<CostKind>('material');
@@ -474,8 +322,7 @@ export function ProductCostEditor({
   const [amount, setAmount] = useState('');
 
   const picked = materials.find((m) => m.id === pickId);
-  const linkedTotal = linkedExpenses.reduce((sum, x) => sum + x.amount, 0);
-  const total = itemsTotal(items) + linkedTotal;
+  const total = itemsTotal(items);
 
   const canAdd =
     kind === 'material' ? !!picked && Number(qty) > 0 : !!concept.trim() && Number(amount) > 0;
@@ -526,32 +373,6 @@ export function ProductCostEditor({
                 >
                   ✕
                 </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {linkedExpenses.length > 0 && (
-        <div className="divide-y divide-border border border-dashed border-border">
-          {linkedExpenses.map((x) => (
-            <div key={x.id} className="flex items-center justify-between gap-3 px-3 py-2">
-              <div className="min-w-0">
-                <p className="font-sans text-sm text-soft-black truncate">{x.concept}</p>
-                <p className="font-sans text-xs text-muted">Gasto ligado · {formatDate(x.date)}</p>
-              </div>
-              <div className="flex items-center gap-3 shrink-0">
-                <span className="font-sans text-sm text-soft-black">{formatCOP(x.amount)}</span>
-                {onDeleteLinkedExpense && (
-                  <button
-                    type="button"
-                    onClick={() => onDeleteLinkedExpense(x)}
-                    className="font-sans text-xs text-red-500 hover:text-red-700"
-                    aria-label="Eliminar gasto"
-                  >
-                    ✕
-                  </button>
-                )}
               </div>
             </div>
           ))}
@@ -655,21 +476,12 @@ export function ProductCostEditor({
 function ProductCostsSection({
   products,
   materials,
-  expenses,
   onProductsChange,
-  onExpensesChange,
 }: {
   products: Product[];
   materials: Material[];
-  expenses: Expense[];
   onProductsChange: (p: Product[]) => void;
-  onExpensesChange: (e: Expense[]) => void;
 }) {
-  const [expConcept, setExpConcept] = useState('');
-  const [expAmount, setExpAmount] = useState('');
-  const [expDate, setExpDate] = useState(todayISO());
-  const [expCategory, setExpCategory] = useState<ExpenseCategory>('taller');
-  const [addingExpense, setAddingExpense] = useState(false);
   const [productId, setProductId] = useState('');
   const [items, setItems] = useState<CostItem[]>([]);
   const [saving, setSaving] = useState(false);
@@ -677,41 +489,13 @@ function ProductCostsSection({
   const [dirty, setDirty] = useState(false);
 
   const product = products.find((p) => p.id === productId);
-  const linked = expenses.filter((x) => x.productId === productId);
-  const total = itemsTotal(items) + linked.reduce((sum, x) => sum + x.amount, 0);
+  const total = itemsTotal(items);
 
   function selectProduct(id: string) {
     setProductId(id);
     setItems(products.find((p) => p.id === id)?.costItems ?? []);
     setDirty(false);
     setSaved(false);
-  }
-
-  async function handleAddExpense() {
-    if (!product || !expConcept.trim() || !Number(expAmount)) return;
-    setAddingExpense(true);
-    try {
-      const data = {
-        date: expDate,
-        concept: expConcept.trim(),
-        category: expCategory,
-        amount: Number(expAmount),
-        productId: product.id,
-        productName: product.name,
-      };
-      const id = await addExpense(data);
-      onExpensesChange([{ id, ...data }, ...expenses].sort((a, b) => b.date.localeCompare(a.date)));
-      setExpConcept('');
-      setExpAmount('');
-    } finally {
-      setAddingExpense(false);
-    }
-  }
-
-  async function handleDeleteExpense(x: Expense) {
-    if (!confirm(`¿Eliminar el gasto "${x.concept}"?`)) return;
-    await deleteExpense(x.id);
-    onExpensesChange(expenses.filter((e) => e.id !== x.id));
   }
 
   async function handleSave() {
@@ -737,7 +521,6 @@ function ProductCostsSection({
         <h2 className="font-heading text-2xl text-soft-black mb-1">Costos por producto</h2>
         <p className="font-sans text-xs text-muted">
           Elige una prenda y agrega todas sus líneas de costo: tela, insumos, mano de obra u otros.
-          Los gastos que ligues a esta prenda en la sección Gastos también se suman a su costo.
         </p>
       </div>
 
@@ -764,62 +547,12 @@ function ProductCostsSection({
             <ProductCostEditor
               materials={materials}
               items={items}
-              linkedExpenses={linked}
-              onDeleteLinkedExpense={handleDeleteExpense}
               onItemsChange={(next) => {
                 setItems(next);
                 setDirty(true);
               }}
             />
 
-            <div className="space-y-3 border border-border p-3">
-              <p className="font-sans text-xs uppercase tracking-widest text-muted">
-                Agregar gasto a esta prenda
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-                <input
-                  className={`${Input} sm:col-span-2`}
-                  value={expConcept}
-                  onChange={(e) => setExpConcept(e.target.value)}
-                  placeholder="Concepto (ej: Confección taller)"
-                />
-                <input
-                  type="number"
-                  min={0}
-                  className={Input}
-                  value={expAmount}
-                  onChange={(e) => setExpAmount(e.target.value)}
-                  placeholder="Monto COP"
-                />
-                <input
-                  type="date"
-                  className={Input}
-                  value={expDate}
-                  onChange={(e) => setExpDate(e.target.value)}
-                />
-              </div>
-              <div className="flex flex-col sm:flex-row gap-3">
-                <select
-                  className={`${Input} sm:w-56`}
-                  value={expCategory}
-                  onChange={(e) => setExpCategory(e.target.value as ExpenseCategory)}
-                >
-                  {EXPENSE_CATEGORIES.map((c) => (
-                    <option key={c.value} value={c.value}>
-                      {c.label}
-                    </option>
-                  ))}
-                </select>
-                <button
-                  type="button"
-                  onClick={handleAddExpense}
-                  disabled={addingExpense || !expConcept.trim() || !Number(expAmount)}
-                  className={BtnPrimary}
-                >
-                  {addingExpense ? '...' : 'Agregar gasto'}
-                </button>
-              </div>
-            </div>
             {product.price ? (
               <p className="font-sans text-xs text-muted">
                 Precio de venta {formatCOP(product.price)} · utilidad estimada{' '}
