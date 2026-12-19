@@ -95,6 +95,7 @@ export default function CostsTab({
         <ProductCostsSection
           products={products}
           materials={materials}
+          categories={categories}
           fixedCosts={fixedCosts}
           onProductsChange={onProductsChange}
         />

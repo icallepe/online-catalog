@@ -3,8 +3,8 @@ export type CostUnit = 'metro' | 'unidad';
 /**
  * Una línea de costo de un producto: lo que costó algo de ESE producto.
  * - Sin cantidad: qty = 1 y unitPrice = lo que costó (ej: confección 25.000).
- * - Con cantidad: qty (metros o unidades) y unitPrice = costo ÷ cantidad,
- *   así el costo total de la línea siempre es qty × unitPrice.
+ * - Con cantidad: qty = lo que usa ESTA prenda (metros o unidades) y unitPrice = total pagado ÷
+ *   cantidad comprada, así el costo de la línea siempre es qty × unitPrice.
  * `kind` y `materialId` son de una versión anterior; se conservan solo para datos viejos.
  */
 export interface CostItem {
@@ -12,6 +12,9 @@ export interface CostItem {
   unit?: CostUnit;
   qty: number;
   unitPrice: number;
+  /** Datos de la compra, si se ingresaron: cuánto costó en total y cuánto se compró (ej: 540.000 por 30 m). */
+  purchaseTotal?: number;
+  purchaseQty?: number;
   kind?: string;
   materialId?: string;
 }

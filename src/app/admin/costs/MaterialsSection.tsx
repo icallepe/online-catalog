@@ -45,6 +45,9 @@ function lineFor(material: Material, qty: number): CostItem {
     qty,
     unitPrice: material.unitPrice,
     materialId: material.id,
+    ...(material.purchaseTotal && material.purchaseQty
+      ? { purchaseTotal: material.purchaseTotal, purchaseQty: material.purchaseQty }
+      : {}),
   };
 }
 
