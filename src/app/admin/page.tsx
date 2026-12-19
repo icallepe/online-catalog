@@ -367,7 +367,7 @@ function ProductsTab({
       </div>
 
       <div className="bg-white shadow-sm overflow-x-auto">
-        <table className="w-full min-w-[700px]">
+        <table className="w-full min-w-[780px]">
           <thead className="bg-[#f7f5f2]">
             <tr>
               <th className="px-4 py-3 text-left font-sans text-xs uppercase tracking-widest text-muted">
@@ -375,6 +375,9 @@ function ProductsTab({
               </th>
               <th className="px-4 py-3 text-right font-sans text-xs uppercase tracking-widest text-muted">
                 Precio
+              </th>
+              <th className="px-4 py-3 text-right font-sans text-xs uppercase tracking-widest text-muted">
+                Costo
               </th>
               <th className="px-4 py-3 text-center font-sans text-xs uppercase tracking-widest text-muted">
                 Publicación
@@ -401,7 +404,7 @@ function ProductsTab({
             ))}
             {products.length === 0 && (
               <tr>
-                <td colSpan={5} className="px-4 py-10 text-center font-sans text-sm text-muted">
+                <td colSpan={6} className="px-4 py-10 text-center font-sans text-sm text-muted">
                   No hay productos. Crea el primero.
                 </td>
               </tr>
@@ -449,6 +452,20 @@ function ProductRow({
       </td>
       <td className="px-4 py-3 text-right font-sans text-sm text-soft-black">
         {product.price ? formatCOP(product.price) : '—'}
+      </td>
+      <td className="px-4 py-3 text-right font-sans text-sm text-soft-black">
+        {product.cost ? (
+          <>
+            {formatCOP(product.cost)}
+            {product.price ? (
+              <span className="block font-sans text-xs text-muted">
+                Utilidad {formatCOP(product.price - product.cost)}
+              </span>
+            ) : null}
+          </>
+        ) : (
+          <span className="text-muted">—</span>
+        )}
       </td>
       <td className="px-4 py-3 text-center">
         <button
