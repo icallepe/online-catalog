@@ -13,8 +13,7 @@ import {
 } from '@/features/products/api';
 import { getCategories, addCategory, deleteCategory } from '@/features/categories/api';
 import { createSaleAndMarkSold, getSales, updateSale } from '@/features/sales/api';
-import { getMaterials } from '@/features/costs/api';
-import { itemsTotal, type CostItem, type Material } from '@/features/costs/types';
+import { itemsTotal, knownCostNames, type CostItem } from '@/features/costs/types';
 import type { Product } from '@/features/products/types';
 import type { Category } from '@/features/categories/types';
 import type { Sale } from '@/features/sales/types';
@@ -120,20 +119,13 @@ function Dashboard({ user }: { user: User }) {
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [sales, setSales] = useState<Sale[]>([]);
-  const [materials, setMaterials] = useState<Material[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    Promise.all([
-      getAllProductsForAdmin(),
-      getCategories(),
-      getSales(),
-      getMaterials().catch(() => [] as Material[]),
-    ]).then(([p, c, s, m]) => {
+    Promise.all([getAllProductsForAdmin(), getCategories(), getSales()]).then(([p, c, s]) => {
       setProducts(p);
       setCategories(c);
       setSales(s);
-      setMaterials(m);
       setLoading(false);
     });
   }, []);
@@ -208,7 +200,6 @@ function Dashboard({ user }: { user: User }) {
               <ProductsTab
                 products={products}
                 categories={categories}
-                materials={materials}
                 onProductsChange={setProducts}
                 onAdjustStock={handleAdjustStock}
               />
@@ -222,14 +213,7 @@ function Dashboard({ user }: { user: User }) {
             {tab === 'summary' && (
               <SummaryTab sales={sales} products={products} onMarkPaid={handleMarkPaid} />
             )}
-            {tab === 'costs' && (
-              <CostsTab
-                products={products}
-                materials={materials}
-                onProductsChange={setProducts}
-                onMaterialsChange={setMaterials}
-              />
-            )}
+            {tab === 'costs' && <CostsTab products={products} onProductsChange={setProducts} />}
             {tab === 'categories' && (
               <CategoriesTab categories={categories} onCategoriesChange={setCategories} />
             )}
@@ -249,13 +233,11 @@ type ProductsView = 'list' | 'form';
 function ProductsTab({
   products,
   categories,
-  materials,
   onProductsChange,
   onAdjustStock,
 }: {
   products: Product[];
   categories: Category[];
-  materials: Material[];
   onProductsChange: (p: Product[]) => void;
   onAdjustStock: (productId: string, newStock: number) => Promise<void>;
 }) {
@@ -335,7 +317,7 @@ function ProductsTab({
       <ProductForm
         product={editing}
         categories={categories}
-        materials={materials}
+        costNames={knownCostNames(products)}
         existingSkus={products.map((p) => p.sku).filter(Boolean) as string[]}
         onSave={handleSave}
         onCancel={() => {
@@ -726,14 +708,14 @@ function generateSku(name: string, existingSkus: string[]): string {
 function ProductForm({
   product,
   categories,
-  materials,
+  costNames,
   existingSkus,
   onSave,
   onCancel,
 }: {
   product: Product | null;
   categories: Category[];
-  materials: Material[];
+  costNames: string[];
   existingSkus: string[];
   onSave: (
     data: Omit<Product, 'id' | 'createdAt' | 'updatedAt'>,
@@ -1129,7 +1111,11 @@ function ProductForm({
           <h3 className="font-sans text-xs uppercase tracking-widest text-muted border-b border-border pb-3">
             Costo de producción (solo admin)
           </h3>
-          <ProductCostEditor materials={materials} items={costItems} onItemsChange={setCostItems} />
+          <ProductCostEditor
+            items={costItems}
+            suggestions={costNames}
+            onItemsChange={setCostItems}
+          />
         </section>
 
         {/* Imágenes */}
