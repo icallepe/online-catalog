@@ -620,7 +620,13 @@ export function ProductCostEditor({
   }
 
   return (
-    <div className="space-y-4">
+    // Este editor vive dentro del formulario del producto: Enter no debe guardar el producto.
+    <div
+      className="space-y-4"
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') e.preventDefault();
+      }}
+    >
       {items.length > 0 ? (
         <div className="divide-y divide-border border border-border">
           {items.map((it, i) => (

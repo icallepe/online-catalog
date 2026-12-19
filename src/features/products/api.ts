@@ -64,10 +64,17 @@ export function subscribeToActiveProducts(callback: (products: Product[]) => voi
   });
 }
 
-function normalizeForFirestore(obj: Record<string, unknown>): Record<string, unknown> {
+/**
+ * Quita los undefined. Un null significa 'borrar este campo': eso solo se puede al actualizar
+ * (deleteField no está permitido en addDoc), así que al crear el campo simplemente se omite.
+ */
+function normalizeForFirestore(
+  obj: Record<string, unknown>,
+  mode: 'create' | 'update' = 'update'
+): Record<string, unknown> {
   return Object.fromEntries(
     Object.entries(obj)
-      .filter(([, v]) => v !== undefined)
+      .filter(([, v]) => v !== undefined && !(mode === 'create' && v === null))
       .map(([k, v]) => [k, v === null ? deleteField() : v])
   );
 }
@@ -77,12 +84,15 @@ export async function createProduct(
 ): Promise<string> {
   const docRef = await addDoc(
     collection(db, 'products'),
-    normalizeForFirestore({
-      ...data,
-      available: true,
-      createdAt: Timestamp.now(),
-      updatedAt: Timestamp.now(),
-    })
+    normalizeForFirestore(
+      {
+        ...data,
+        available: true,
+        createdAt: Timestamp.now(),
+        updatedAt: Timestamp.now(),
+      },
+      'create'
+    )
   );
   return docRef.id;
 }

@@ -782,6 +782,7 @@ function ProductForm({
       : items;
   });
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
   const [slugEdited, setSlugEdited] = useState(!!product);
   const [skuEdited, setSkuEdited] = useState(!!product);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -835,6 +836,7 @@ function ProductForm({
   async function handleSubmit(e: React.FormEvent, asDraft?: boolean) {
     e.preventDefault();
     setSaving(true);
+    setSaveError('');
     try {
       const cleanCuidado = [
         ...form.cuidado,
@@ -872,6 +874,9 @@ function ProductForm({
         newFiles,
         slotKinds
       );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Error desconocido';
+      setSaveError(`No se pudo guardar el producto: ${msg}`);
     } finally {
       setSaving(false);
     }
@@ -1267,6 +1272,11 @@ function ProductForm({
         </section>
 
         {/* Acciones */}
+        {saveError && (
+          <p className="font-sans text-sm text-red-700 bg-red-50 border border-red-200 px-4 py-3">
+            {saveError}
+          </p>
+        )}
         <div className="flex flex-col sm:flex-row gap-3">
           <button
             type="button"
