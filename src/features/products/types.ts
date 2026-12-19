@@ -15,8 +15,8 @@ export interface Product {
   sku?: string;
   badge?: string;
   tallas?: string;
-  cadera?: string;
-  largo?: string;
+  cadera?: string | null;
+  largo?: string | null;
   composicion?: string;
   cuidado?: string[];
   available?: boolean;
